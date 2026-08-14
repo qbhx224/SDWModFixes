@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Unlockable Bundles 安卓修复:物品栏页重建</Description>
+    <AssemblyName>UnlockableBundlesModFix</AssemblyName>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>SVE 安卓修复:TMXL LoadMap 朝向参数修正</Description>
+    <AssemblyName>SveFix</AssemblyName>
+  </PropertyGroup>
+</Project>

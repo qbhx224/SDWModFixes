@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>FarmTypeManager 安卓修复:Monster.findPlayer 空结果修复</Description>
+    <AssemblyName>FarmTypeManagerFix</AssemblyName>
+  </PropertyGroup>
+</Project>

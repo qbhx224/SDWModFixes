@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>禁用游戏内置存档备份,引导使用 QuickSave</Description>
+    <AssemblyName>DisableSaveBackup</AssemblyName>
+  </PropertyGroup>
+</Project>
