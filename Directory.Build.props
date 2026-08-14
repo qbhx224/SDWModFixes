@@ -1,0 +1,36 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net9.0-android</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SDWModFixes</RootNamespace>
+  </PropertyGroup>
+
+  <!--
+    公共引用：均为运行时共享目录已有程序集（Stardew Assemblies），不随插件打包（Private=false）。
+    StardewValley/MonoGame 来自游戏 store 解包（libs/），仅编译期引用。
+  -->
+  <ItemGroup>
+    <Reference Include="StardewModdingAPI">
+      <HintPath>..\..\SMAPI-Android\src\SMAPI\bin\Android Release\StardewModdingAPI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>..\..\SDWLauncher\tools\harmony\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="StardewValley">
+      <HintPath>..\libs\StardewValley.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="MonoGame.Framework">
+      <HintPath>..\libs\MonoGame.Framework.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- 共享约定程序集（Shared 自身除外） -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Shared'">
+    <ProjectReference Include="..\Shared\Shared.csproj" />
+  </ItemGroup>
+</Project>
