@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>GenericModConfigMenu 安卓修复:渲染阶段重定向</Description>
+    <AssemblyName>GenericConfigMenuModFix</AssemblyName>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>SpaceCore 安卓修复:禁掉 GatherLocals</Description>
+    <AssemblyName>SpaceCoreFix</AssemblyName>
+  </PropertyGroup>
+</Project>

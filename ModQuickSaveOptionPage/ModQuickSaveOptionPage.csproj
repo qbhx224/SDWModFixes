@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>QuickSave 安卓修复:选项页快存按钮</Description>
+    <AssemblyName>ModQuickSaveOptionPage</AssemblyName>
+  </PropertyGroup>
+</Project>

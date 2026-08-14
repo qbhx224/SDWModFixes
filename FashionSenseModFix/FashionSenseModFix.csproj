@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>FashionSense 安卓修复:捏脸界面与滑杆对齐</Description>
+    <AssemblyName>FashionSenseModFix</AssemblyName>
+  </PropertyGroup>
+</Project>
