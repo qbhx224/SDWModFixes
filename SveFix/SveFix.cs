@@ -15,7 +15,7 @@ public sealed class SveFix : IMobileFixPlugin
     static IMonitor Monitor = null!;
     static Type TMXLLoadMapFacingDirection;
 
-    public int ApiVersion => 1;
+    public int ApiVersion => 2;
 
     public void Init(IMobileFixRegistry registry)
     {
