@@ -13,7 +13,7 @@ public sealed class FarmTypeManagerFix : IMobileFixPlugin
 {
     static IMonitor Monitor = null!;
 
-    public int ApiVersion => 1;
+    public int ApiVersion => 2;
 
     public void Init(IMobileFixRegistry registry)
     {

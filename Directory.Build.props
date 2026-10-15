@@ -16,7 +16,7 @@
       <Private>false</Private>
     </Reference>
     <Reference Include="0Harmony">
-      <HintPath>..\..\SDWLauncher\tools\harmony\0Harmony.dll</HintPath>
+      <HintPath>..\..\SMAPI-Android\src\SMAPI\bin\Android Release\0Harmony.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="StardewValley">

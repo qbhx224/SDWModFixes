@@ -13,7 +13,7 @@ public sealed class UnlockableBundlesModFix : IMobileFixPlugin
     static IMonitor Monitor = null!;
     static Assembly asm;
 
-    public int ApiVersion => 1;
+    public int ApiVersion => 2;
 
     public void Init(IMobileFixRegistry registry)
     {

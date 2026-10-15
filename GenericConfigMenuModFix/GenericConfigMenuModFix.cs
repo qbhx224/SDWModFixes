@@ -14,7 +14,7 @@ public sealed class GenericConfigMenuModFix : IMobileFixPlugin
     static IMobileFixRegistry Registry = null!;
     static MethodInfo ModEntry_OnRendered_MethodInfo;
 
-    public int ApiVersion => 1;
+    public int ApiVersion => 2;
 
     public void Init(IMobileFixRegistry registry)
     {
