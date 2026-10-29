@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>插件化 Mod 兼容即时存档（独立快存槽位不覆盖清晨主档，无需外装 QuickSave Mod）</Description>
+    <AssemblyName>SmartSaveBackup</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="xTile">
+      <HintPath>..\..\SMAPI-Android\src\DependenciesDll\xTile.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>
