@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>大型 Mod 安卓按需性能优化插件（Automate 分帧重载 / NPCMapLocations 投影缓存）</Description>
+    <AssemblyName>HeavyModPerfFix</AssemblyName>
+  </PropertyGroup>
+</Project>
