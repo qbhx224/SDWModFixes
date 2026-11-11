@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>插件化悬浮虚拟按键：支持 Mod 键位绑定、可分享预设与游戏内拖拽布局</Description>
+    <AssemblyName>ScreenKeyOverlay</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="xTile">
+      <HintPath>..\..\SMAPI-Android\src\DependenciesDll\xTile.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>
