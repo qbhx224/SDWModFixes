@@ -1,0 +1,19 @@
+{
+  "SchemaVersion": 1,
+  "Id": "default-smart",
+  "Name": "智能识别预设",
+  "Author": "ReSDW",
+  "Description": "自动识别你已安装的常用模组并显示对应按键，未安装的会自动隐藏。",
+  "TargetMods": [
+    "CJBok.CheatsMenu",
+    "CJBok.ItemSpawner",
+    "Pathoschild.LookupAnything",
+    "Pathoschild.Automate"
+  ],
+  "Buttons": [
+    { "Id": "cjb-cheats", "Label": "作弊", "Keys": ["P"], "Mode": "Tap", "ModId": "CJBok.CheatsMenu", "ModName": "CJB Cheats Menu", "OnlyWhenModLoaded": true, "XRatio": 0.11, "YRatio": 0.28, "SizePx": 64, "ColorHex": "#335C81", "Enabled": true },
+    { "Id": "cjb-items", "Label": "物品", "Keys": ["I"], "Mode": "Tap", "ModId": "CJBok.ItemSpawner", "ModName": "CJB Item Spawner", "OnlyWhenModLoaded": true, "XRatio": 0.11, "YRatio": 0.41, "SizePx": 64, "ColorHex": "#4F6D7A", "Enabled": true },
+    { "Id": "lookup", "Label": "查物", "Keys": ["F1"], "Mode": "Tap", "ModId": "Pathoschild.LookupAnything", "ModName": "Lookup Anything", "OnlyWhenModLoaded": true, "XRatio": 0.11, "YRatio": 0.54, "SizePx": 64, "ColorHex": "#2E6F5E", "Enabled": true },
+    { "Id": "automate", "Label": "自动", "Keys": ["U"], "Mode": "Tap", "ModId": "Pathoschild.Automate", "ModName": "Automate", "OnlyWhenModLoaded": true, "XRatio": 0.11, "YRatio": 0.67, "SizePx": 64, "ColorHex": "#5B5EA6", "Enabled": true }
+  ]
+}

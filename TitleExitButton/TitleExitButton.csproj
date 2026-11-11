@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>标题页手动退出按钮（位于语言按钮上方，带星露谷风格二次确认框）</Description>
+    <AssemblyName>TitleExitButton</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="xTile">
+      <HintPath>..\..\SMAPI-Android\src\DependenciesDll\xTile.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>
