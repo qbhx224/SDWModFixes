@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>移动端一体化联机大厅：解锁合作入口、自研 ReSDW 局域网扫描、IP/域名直连收藏、剪贴板粘贴、房主 IP 与在线状态、主客机 Mod 差异校验及客机 HUD 修复</Description>
+    <AssemblyName>MobileCoopEnhancer</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="xTile">
+      <HintPath>..\..\SMAPI-Android\src\DependenciesDll\xTile.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Lidgren.Network">
+      <HintPath>..\..\SMAPI-Android\src\DependenciesDll\Lidgren.Network.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="SMAPI.Toolkit.CoreInterfaces">
+      <HintPath>..\..\SMAPI-Android\src\SMAPI\bin\Android Release\SMAPI.Toolkit.CoreInterfaces.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>
