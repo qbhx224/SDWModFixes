@@ -1,6 +1,6 @@
 {
   "name": "电脑端界面自动缩放",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "自动把超出手机屏幕的电脑版模组弹窗缩小居中，方便触控点击，不会被屏幕裁切。",
   "hotReload": false,
   "configEditor": "schema",
