@@ -1,0 +1,6 @@
+{
+  "name": "刷怪与采集点模组适配（FTM）",
+  "version": "2.0.0",
+  "targetModId": "Esca.FarmTypeManager",
+  "description": "修复扩展地图里的怪物、矿石和采集点在手机端可能引发报错的问题。"
+}

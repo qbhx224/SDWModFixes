@@ -1,0 +1,57 @@
+{
+  "id": "MobileCoopEnhancer",
+  "name": "联机大厅与局域网增强",
+  "version": "2.0.0",
+  "description": "解锁主界面「合作」按钮，支持自动搜索附近局域网房间、输入或粘贴地址直连好友、收藏常用房间、查看与复制房主地址，并提醒双方模组差异。",
+  "hotReload": true,
+  "configEditor": "schema",
+  "settings": [
+    {
+      "key": "Enabled",
+      "type": "bool",
+      "title": "开启联机大厅",
+      "subtitle": "解锁主界面「合作」入口，并启用局域网大厅与房主、客机联机辅助",
+      "default": true
+    },
+    {
+      "key": "EnableLanDiscovery",
+      "type": "bool",
+      "title": "自动搜索局域网房间",
+      "subtitle": "在「加入」页自动发现同一网络下的手机与电脑农场，开房时向好友展示房间信息",
+      "default": true
+    },
+    {
+      "key": "HostPort",
+      "type": "int",
+      "title": "房主房间端口",
+      "subtitle": "默认填 24642（有效范围 1024～65535，一般保持默认即可）",
+      "default": 24642
+    },
+    {
+      "key": "ShowHostBannerOnStart",
+      "type": "bool",
+      "title": "开房时弹出房间地址提示",
+      "subtitle": "作为房主进入农场时，在画面上方提示一次本机联机地址方便发给好友",
+      "default": true
+    },
+    {
+      "key": "AutoFixClientHud",
+      "type": "bool",
+      "title": "自动修复进房后的界面错位",
+      "subtitle": "加入好友房间后自动校准手机端工具栏与时间栏大小，避免显示错位",
+      "default": true
+    },
+    {
+      "key": "ModMismatchPolicy",
+      "type": "enum",
+      "title": "双方模组不一致时的处理方式",
+      "subtitle": "检测到房主与客机的内容模组不同时如何处理（美化与界面类模组不会误报）",
+      "default": "Warn",
+      "options": [
+        { "value": "Warn", "label": "弹窗提醒（可选继续玩或退出）" },
+        { "value": "Strict", "label": "房主严格拦截（拒绝缺模组的客机）" },
+        { "value": "Ignore", "label": "不检测（自由进出）" }
+      ]
+    }
+  ]
+}

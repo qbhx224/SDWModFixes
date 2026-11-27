@@ -1,0 +1,23 @@
+{
+  "name": "主界面退出按钮",
+  "version": "2.0.0",
+  "description": "在主界面右下角语言按钮上方加一个星露谷风格的退出按钮，点击即可安全关闭游戏并返回启动器。",
+  "hotReload": true,
+  "configEditor": "schema",
+  "settings": [
+    {
+      "key": "Enabled",
+      "type": "bool",
+      "title": "在主界面显示退出按钮",
+      "subtitle": "显示在右下角语言切换按钮正上方",
+      "default": true
+    },
+    {
+      "key": "ConfirmBeforeExit",
+      "type": "bool",
+      "title": "退出前弹出确认框",
+      "subtitle": "点击后先弹出星露谷风格确认框，防止误触直接退回启动器",
+      "default": true
+    }
+  ]
+}

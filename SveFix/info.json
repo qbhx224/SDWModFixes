@@ -1,0 +1,6 @@
+{
+  "name": "星露谷扩展适配（SVE）",
+  "version": "2.0.0",
+  "targetModId": "FlashShifter.StardewValleyExpandedALL",
+  "description": "修复星露谷扩展大地图在手机端传送后角色朝向错误和地图加载异常的问题。"
+}

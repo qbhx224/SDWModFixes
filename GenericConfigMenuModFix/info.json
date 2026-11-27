@@ -1,0 +1,6 @@
+{
+  "name": "游戏内模组设置界面修复（GMCM）",
+  "version": "2.0.0",
+  "targetModId": "spacechase0.GenericModConfigMenu",
+  "description": "修复游戏里打开模组设置菜单时层级错乱、按钮被遮挡点不到的问题。"
+}

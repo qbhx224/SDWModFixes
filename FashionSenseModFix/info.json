@@ -1,0 +1,6 @@
+{
+  "name": "时尚装扮模组适配（Fashion Sense）",
+  "version": "2.0.0",
+  "targetModId": "PeacefulEnd.FashionSense",
+  "description": "修复自定义发型服饰装扮界面里应用按钮和滑动条在手机屏上错位点不到的问题。"
+}
