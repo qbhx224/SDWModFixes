@@ -14,7 +14,7 @@ public sealed class MenuAutoFitConfig
     public bool ExpandBackdropRects { get; set; } = true;
     public bool RespectDisplayCutout { get; set; } = true;
     public List<string> ExcludedAssemblies { get; set; } = ["StardewValley", "Stardew Valley", "VirtualKeyboard"];
-    public List<string> ExcludedMenuTypes { get; set; } = [];
+    public List<string> ExcludedMenuTypes { get; set; } = ["SpaceCore.Interface.NewSkillsPage"];
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -45,7 +45,7 @@ public sealed class MenuAutoFitConfig
             parsed.MinScale = Math.Clamp(parsed.MinScale, 0.25f, 1.0f);
             parsed.MaxScale = Math.Clamp(parsed.MaxScale, parsed.MinScale, 2.0f);
             parsed.ExcludedAssemblies ??= defaults.ExcludedAssemblies;
-            parsed.ExcludedMenuTypes ??= [];
+            parsed.ExcludedMenuTypes ??= defaults.ExcludedMenuTypes;
             return parsed;
         }
         catch (Exception ex)

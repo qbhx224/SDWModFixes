@@ -346,6 +346,15 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
         return new Rectangle(marginX, marginY, safeW, safeH);
     }
 
+    private static bool IsEmbeddedGameMenuPage(IClickableMenu menu)
+    {
+        if (Game1.activeClickableMenu is not GameMenu gameMenu || gameMenu.pages is null)
+            return false;
+
+        int tab = gameMenu.currentTab;
+        return tab >= 0 && tab < gameMenu.pages.Count && ReferenceEquals(gameMenu.pages[tab], menu);
+    }
+
     private static bool TryComputeMenuLayout(IClickableMenu menu, out AutoFitLayout layout)
     {
         layout = default;
@@ -375,6 +384,32 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
             return false;
 
         Rectangle bounds = new(menu.xPositionOnScreen, menu.yPositionOnScreen, menu.width, menu.height);
+
+        // Pages hosted inside GameMenu share the full-width top tab bar.
+        // If a page already fits inside the UI viewport, never shrink/offset it (avoids breaking tab alignment
+        // or picking up hidden off-frame scrollbars such as SpaceCore's NewSkillsPage).
+        if (IsEmbeddedGameMenuPage(menu))
+        {
+            int uiW = Game1.uiViewport.Width;
+            int uiH = Game1.uiViewport.Height;
+            const int tolerance = 16;
+            if (bounds.Left >= -tolerance
+                && bounds.Top >= -tolerance
+                && bounds.Right <= uiW + tolerance
+                && bounds.Bottom <= uiH + tolerance)
+            {
+                return false;
+            }
+
+            Rectangle safe = GetSafeUiViewport();
+            int tabBottom = Math.Clamp(GameMenu.tabHeight, 0, Math.Max(0, uiH - 64));
+            if (safe.Top < tabBottom)
+            {
+                int delta = tabBottom - safe.Top;
+                safe = new Rectangle(safe.X, tabBottom, safe.Width, Math.Max(32, safe.Height - delta));
+            }
+            return AutoFitLayout.TryCompute(bounds, safe, Config.MinScale, Config.MaxScale, out layout);
+        }
 
         // Expand logical bounds to cover any visible ClickableComponent protruding outside the base frame.
         if (!ComponentFieldCache.TryGetValue(menuType, out FieldInfo[]? fields))
