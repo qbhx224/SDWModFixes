@@ -1,0 +1,37 @@
+{
+  "name": "智能即时存档与防损保护",
+  "version": "2.0.0",
+  "description": "白天随时保存独立进度，不会覆盖当天早上 6 点的主存档，大退重进更安心。",
+  "hotReload": true,
+  "configEditor": "schema",
+  "settings": [
+    {
+      "key": "Enabled",
+      "type": "bool",
+      "title": "开启独立即时存档",
+      "subtitle": "白天快存独立保存，不覆盖当天早上 6 点的主存档",
+      "default": true
+    },
+    {
+      "key": "AutoClearQuickSaveOnNextDay",
+      "type": "bool",
+      "title": "睡到第二天自动清理旧快存",
+      "subtitle": "进入新的一天后自动清除昨天的临时即时存档",
+      "default": true
+    },
+    {
+      "key": "KeepRollingMorningCopy",
+      "type": "bool",
+      "title": "保留清晨防损备份",
+      "subtitle": "快存前自动留一份早上 6 点的安全备份，可在存档页一键恢复",
+      "default": true
+    },
+    {
+      "key": "ShowParchmentToast",
+      "type": "bool",
+      "title": "保存时显示游戏内横幅提示",
+      "subtitle": "保存与读档时在画面上方弹出羊皮纸状态提示",
+      "default": true
+    }
+  ]
+}

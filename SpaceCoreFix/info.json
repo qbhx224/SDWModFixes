@@ -1,0 +1,6 @@
+{
+  "name": "空间核心模组适配（SpaceCore）",
+  "version": "2.0.0",
+  "targetModId": "spacechase0.SpaceCore",
+  "description": "修复空间核心前置模组在手机端容易报错闪退的问题，并加快启动与读档速度。"
+}

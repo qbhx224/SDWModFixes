@@ -1,0 +1,6 @@
+{
+  "name": "自定义献祭包模组适配",
+  "version": "2.0.0",
+  "targetModId": "DeLiXx.UnlockableBundles",
+  "description": "修复手机端打开自定义献祭包菜单后背包格子显示错乱的问题。"
+}

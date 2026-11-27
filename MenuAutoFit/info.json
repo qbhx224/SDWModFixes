@@ -1,0 +1,59 @@
+{
+  "name": "电脑端界面自动缩放",
+  "version": "2.0.0",
+  "description": "自动把超出手机屏幕的电脑版模组弹窗缩小居中，方便触控点击，不会被屏幕裁切。",
+  "hotReload": false,
+  "configEditor": "schema",
+  "settings": [
+    {
+      "key": "Enabled",
+      "type": "bool",
+      "title": "开启电脑端界面自动缩放",
+      "subtitle": "自动把过大的模组弹窗缩小居中，避免超出手机屏幕",
+      "default": true
+    },
+    {
+      "key": "MarginPx",
+      "type": "int",
+      "title": "边缘安全留白",
+      "subtitle": "弹窗四周与屏幕边缘保留的距离",
+      "min": 0,
+      "max": 48,
+      "step": 4,
+      "unit": "像素",
+      "default": 12
+    },
+    {
+      "key": "MinScale",
+      "type": "double",
+      "title": "画面最小缩小比例",
+      "subtitle": "弹窗过大时允许缩小的下限，避免字太小看不清",
+      "min": 0.30,
+      "max": 0.90,
+      "step": 0.05,
+      "display": "percent",
+      "default": 0.45
+    },
+    {
+      "key": "RespectDisplayCutout",
+      "type": "bool",
+      "title": "避开刘海屏与挖孔区域",
+      "subtitle": "防止弹窗内容被前置摄像头或屏幕圆角遮挡",
+      "default": true
+    },
+    {
+      "key": "AutoFitDialogueBoxes",
+      "type": "bool",
+      "title": "自动适配模组对话框",
+      "subtitle": "同时对模组弹出的说明框和选择框做屏幕适配",
+      "default": true
+    },
+    {
+      "key": "ExpandBackdropRects",
+      "type": "bool",
+      "title": "背景遮罩铺满全屏",
+      "subtitle": "弹窗背后的暗色遮罩铺满整块屏幕，不留白边",
+      "default": true
+    }
+  ]
+}
