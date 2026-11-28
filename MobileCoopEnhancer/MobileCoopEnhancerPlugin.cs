@@ -455,21 +455,37 @@ public sealed class MobileCoopEnhancerPlugin : IMobileFixPlugin
 
     private static void Postfix_OptionsPage_Ctor(OptionsPage __instance, ref List<OptionsElement> ___options)
     {
-        if (!Config.Enabled || !Context.IsWorldReady || Game1.multiplayerMode != 2 || !Game1.IsServer)
+        if (!Config.Enabled || !Context.IsWorldReady)
+            return;
+
+        bool isHost = Game1.IsServer && Game1.server is not null;
+        bool isClient = Game1.IsClient && Game1.client is not null;
+        if (!isHost && !isClient)
             return;
 
         try
         {
-            int port = Config.ValidatedHostPort;
-            LocalEndpointInfo? primary = NetworkAddressHelper.GetPrimaryEndpoint(port);
-            string label = primary is not null
-                ? $"房间联机信息 ({primary.DisplayAddress})"
-                : $"房间联机信息 (端口 {port})";
+            string label;
+            if (isHost)
+            {
+                int port = Config.ValidatedHostPort;
+                LocalEndpointInfo? primary = NetworkAddressHelper.GetPrimaryEndpoint(port);
+                label = primary is not null
+                    ? $"房间联机信息 ({primary.DisplayAddress})"
+                    : $"房间联机信息 (端口 {port})";
+            }
+            else
+            {
+                int pingMs = GetClientPingToHostMs();
+                label = pingMs > 0
+                    ? $"房间联机信息 (延迟 {pingMs}ms)"
+                    : "房间联机信息 (客机联机)";
+            }
 
             OptionsButton btn = new(label, () =>
             {
                 try { OptionsPageCloseMethod?.Invoke(__instance, null); } catch { }
-                Game1.activeClickableMenu = new CoopHostInfoMenu(Config.ValidatedHostPort, Config.ParsedMismatchPolicy);
+                Game1.activeClickableMenu = new CoopHostInfoMenu(isHost, Config.ValidatedHostPort, Config.ParsedMismatchPolicy);
             });
 
             // Insert near the top of OptionsPage right below QuickSave/Backup buttons for immediate discoverability
@@ -478,8 +494,68 @@ public sealed class MobileCoopEnhancerPlugin : IMobileFixPlugin
         }
         catch (Exception ex)
         {
-            Monitor.Log($"[MobileCoopEnhancer] Failed to inject Host Info button into OptionsPage: {ex.Message}", LogLevel.Warn);
+            Monitor.Log($"[MobileCoopEnhancer] Failed to inject Room Info button into OptionsPage: {ex.Message}", LogLevel.Warn);
         }
+    }
+
+    /// <summary>Returns full network round-trip latency (RTT) in milliseconds from Client to Host, or 0 if unavailable.</summary>
+    internal static int GetClientPingToHostMs()
+    {
+        try
+        {
+            if (Game1.client is LidgrenClient lc)
+            {
+                float rttSec = lc.client?.ServerConnection?.AverageRoundtripTime ?? 0f;
+                if (rttSec > 0.0005f)
+                    return Math.Clamp((int)MathF.Round(rttSec * 1000f), 1, 9999);
+            }
+
+            // LidgrenClient.GetPingToHost() returns half-RTT (lastLatencyMs / 2f); multiply by 2 for standard RTT.
+            float halfRtt = Game1.client?.GetPingToHost() ?? 0f;
+            if (halfRtt > 0.25f)
+                return Math.Clamp((int)MathF.Round(halfRtt * 2f), 1, 9999);
+        }
+        catch { }
+        return 0;
+    }
+
+    /// <summary>Returns full network round-trip latency (RTT) in milliseconds from Host to a specific Farmhand, or 0 if unavailable.</summary>
+    internal static int GetHostPingToClientMs(long farmerId)
+    {
+        try
+        {
+            // LidgrenServer.getPingToClient() returns AverageRoundtripTime / 2f * 1000f (half-RTT); multiply by 2 for standard RTT.
+            float halfRtt = Game1.server?.getPingToClient(farmerId) ?? -1f;
+            if (halfRtt > 0.25f)
+                return Math.Clamp((int)MathF.Round(halfRtt * 2f), 1, 9999);
+        }
+        catch { }
+        return 0;
+    }
+
+    /// <summary>Returns the connected remote host address (IP:Port or Domain:Port) for Client mode.</summary>
+    internal static string GetClientRemoteAddress()
+    {
+        try
+        {
+            if (Game1.client is LidgrenClient lc)
+            {
+                string raw = (lc.address ?? string.Empty).Trim();
+                IPEndPoint? ep = lc.client?.ServerConnection?.RemoteEndPoint;
+                if (!string.IsNullOrEmpty(raw))
+                {
+                    if (raw.Contains(':'))
+                        return raw;
+                    if (ep is not null && ep.Port > 0)
+                        return $"{raw}:{ep.Port}";
+                    return $"{raw}:24642";
+                }
+                if (ep is not null)
+                    return $"{ep.Address}:{ep.Port}";
+            }
+        }
+        catch { }
+        return string.Empty;
     }
 
     private static void Postfix_FarmhandMenu_LoadClientOptions()

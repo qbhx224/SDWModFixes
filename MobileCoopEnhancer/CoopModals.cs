@@ -6,31 +6,39 @@ using StardewValley.Menus;
 namespace SDWModFixes;
 
 /// <summary>
-/// Native mobile Stardew thick wooden modal for Hosts (opened from OptionsPage "房间联机信息").
-/// Displays all active local IPv4 addresses (Wi-Fi LAN / Virtual LAN / Hotspot) with one-tap Android
-/// clipboard Copy buttons, connected farmhand list with live ping and Mod consistency badges,
-/// and current mismatch policy indicator.
+/// Native mobile Stardew thick wooden modal for both Hosts and Clients (opened from OptionsPage "房间联机信息").
+/// - Host mode: displays active local IPv4 addresses (Wi-Fi LAN / Virtual LAN / Hotspot) with one-tap Copy buttons,
+///   and connected farmhand list with live color-coded RTT ping and Mod consistency badges.
+/// - Client mode: displays connected Host address with one-tap Copy button, live color-coded RTT ping to Host,
+///   Mod consistency summary, and online players list.
 /// </summary>
 internal sealed class CoopHostInfoMenu : IClickableMenu
 {
+    private readonly bool _isHost;
     private readonly int _hostPort;
     private readonly ModMismatchPolicy _policy;
     private readonly List<LocalEndpointInfo> _endpoints;
+    private readonly string _clientRemoteAddress;
     private readonly CoopPressFeedback _press = new();
 
     private Rectangle _panel;
     private Rectangle _closeBounds;
     private readonly List<(Rectangle Row, Rectangle CopyBtn, LocalEndpointInfo Endpoint)> _endpointRows = [];
+    private Rectangle _clientAddrRow;
+    private Rectangle _clientCopyBtn;
+    private Rectangle _clientPingCard;
     private Rectangle _peersBox;
     private int _lastW;
     private int _lastH;
 
-    public CoopHostInfoMenu(int hostPort, ModMismatchPolicy policy)
+    public CoopHostInfoMenu(bool isHost, int hostPort, ModMismatchPolicy policy)
         : base(0, 0, 0, 0, showUpperRightCloseButton: false)
     {
+        _isHost = isHost;
         _hostPort = hostPort;
         _policy = policy;
-        _endpoints = NetworkAddressHelper.GetActiveLocalEndpoints(hostPort);
+        _endpoints = isHost ? NetworkAddressHelper.GetActiveLocalEndpoints(hostPort) : [];
+        _clientRemoteAddress = isHost ? string.Empty : MobileCoopEnhancerPlugin.GetClientRemoteAddress();
         Reflow();
     }
 
@@ -62,16 +70,30 @@ internal sealed class CoopHostInfoMenu : IClickableMenu
         int curY = _panel.Y + 92;
         int rowW = _panel.Width - padX * 2;
         int rowH = 58;
-        int shownEndpoints = Math.Min(3, _endpoints.Count);
-        for (int i = 0; i < shownEndpoints; i++)
+
+        if (_isHost)
         {
-            Rectangle row = new(_panel.X + padX, curY, rowW, rowH);
-            Rectangle copyBtn = new(row.Right - 116, row.Y + 7, 106, row.Height - 14);
-            _endpointRows.Add((row, copyBtn, _endpoints[i]));
+            int shownEndpoints = Math.Min(3, _endpoints.Count);
+            for (int i = 0; i < shownEndpoints; i++)
+            {
+                Rectangle row = new(_panel.X + padX, curY, rowW, rowH);
+                Rectangle copyBtn = new(row.Right - 116, row.Y + 7, 106, row.Height - 14);
+                _endpointRows.Add((row, copyBtn, _endpoints[i]));
+                curY += rowH + 8;
+            }
+            if (shownEndpoints == 0)
+                curY += 56;
+        }
+        else
+        {
+            // Client mode: top live RTT ping card + remote host address row
+            _clientPingCard = new Rectangle(_panel.X + padX, curY, rowW, 66);
+            curY += _clientPingCard.Height + 10;
+
+            _clientAddrRow = new Rectangle(_panel.X + padX, curY, rowW, rowH);
+            _clientCopyBtn = new Rectangle(_clientAddrRow.Right - 116, _clientAddrRow.Y + 7, 106, _clientAddrRow.Height - 14);
             curY += rowH + 8;
         }
-        if (shownEndpoints == 0)
-            curY += 56;
 
         int peersTop = curY + 14;
         int peersH = Math.Max(120, _panel.Bottom - peersTop - 26);
@@ -98,23 +120,60 @@ internal sealed class CoopHostInfoMenu : IClickableMenu
             return;
         }
 
-        for (int i = 0; i < _endpointRows.Count; i++)
+        if (_isHost)
         {
-            var entry = _endpointRows[i];
-            if (entry.CopyBtn.Contains(x, y))
+            for (int i = 0; i < _endpointRows.Count; i++)
             {
-                string copyAddr = entry.Endpoint.DisplayAddress;
-                if (_press.Start($"copy:{i}", () =>
+                var entry = _endpointRows[i];
+                if (entry.CopyBtn.Contains(x, y))
                 {
-                    bool ok = NetworkAddressHelper.TryCopyToClipboard(copyAddr);
-                    CoopUiStyle.ShowToast(ok ? "已复制房间地址" : "复制失败", copyAddr, 2.6, isWarning: !ok);
-                }))
-                {
-                    Game1.playSound("coin");
+                    string copyAddr = entry.Endpoint.DisplayAddress;
+                    if (_press.Start($"copy:{i}", () =>
+                    {
+                        bool ok = NetworkAddressHelper.TryCopyToClipboard(copyAddr);
+                        CoopUiStyle.ShowToast(ok ? "已复制房间地址" : "复制失败", copyAddr, 2.6, isWarning: !ok);
+                    }))
+                    {
+                        Game1.playSound("coin");
+                    }
+                    return;
                 }
-                return;
             }
         }
+        else if (!string.IsNullOrEmpty(_clientRemoteAddress) && _clientCopyBtn.Contains(x, y))
+        {
+            string copyAddr = _clientRemoteAddress;
+            if (_press.Start("copy:client", () =>
+            {
+                bool ok = NetworkAddressHelper.TryCopyToClipboard(copyAddr);
+                CoopUiStyle.ShowToast(ok ? "已复制房主地址" : "复制失败", copyAddr, 2.6, isWarning: !ok);
+            }))
+            {
+                Game1.playSound("coin");
+            }
+        }
+    }
+
+    private static (string Label, string Fallback, Color Ink, Color PillBg) FormatPingBadge(int rttMs)
+    {
+        if (rttMs <= 0)
+            return ("测速中…", "Measuring...", CoopUiStyle.MutedWoodInk, new Color(238, 228, 208));
+        if (rttMs < 80)
+            return ($"{rttMs}ms · 流畅", $"{rttMs}ms Good", CoopUiStyle.SuccessGreenInk, new Color(206, 242, 198));
+        if (rttMs <= 150)
+            return ($"{rttMs}ms · 一般", $"{rttMs}ms Fair", CoopUiStyle.WarnAmberInk, new Color(255, 232, 184));
+        return ($"{rttMs}ms · 偏高", $"{rttMs}ms High", CoopUiStyle.DangerRedInk, new Color(248, 206, 200));
+    }
+
+    private static (string Text, Color Ink) FormatInlinePing(int rttMs)
+    {
+        if (rttMs <= 0)
+            return ("测速中", CoopUiStyle.MutedWoodInk);
+        if (rttMs < 80)
+            return ($"Ping {rttMs}ms", CoopUiStyle.SuccessGreenInk);
+        if (rttMs <= 150)
+            return ($"Ping {rttMs}ms", CoopUiStyle.WarnAmberInk);
+        return ($"Ping {rttMs}ms", CoopUiStyle.DangerRedInk);
     }
 
     public override void draw(SpriteBatch b)
@@ -138,27 +197,66 @@ internal sealed class CoopHostInfoMenu : IClickableMenu
             _ => "差异提醒"
         };
 
-        string headerText = $"房间联机信息 · 端口 {_hostPort}";
-        CoopUiStyle.DrawLeftText(b, titleFont, CoopUiStyle.ResolveLabel(titleFont, headerText, $"Host Info :{_hostPort}"), new Rectangle(_panel.X + 34, _panel.Y + 24, _panel.Width - 220, 40), Color.SaddleBrown, 0.88f);
-        CoopUiStyle.DrawLeftText(b, bodyFont, CoopUiStyle.ResolveLabel(bodyFont, $"Mod策略: {policyLabel} · 本机 {CoopModConsistency.GetLocalModCount()} Mod", $"Mods: {CoopModConsistency.GetLocalModCount()}"), new Rectangle(_panel.X + 34, _panel.Y + 62, _panel.Width - 68, 24), CoopUiStyle.MutedWoodInk, 0.68f);
+        int clientPingMs = _isHost ? 0 : MobileCoopEnhancerPlugin.GetClientPingToHostMs();
 
-        if (_endpointRows.Count == 0)
+        if (_isHost)
         {
-            CoopUiStyle.DrawCenteredText(b, bodyFont, CoopUiStyle.ResolveLabel(bodyFont, "未检测到活跃的局域网 IPv4 地址，请检查 Wi-Fi 或热点连接", "No active IPv4 address found"), new Rectangle(_panel.X + 32, _panel.Y + 96, _panel.Width - 64, 48), CoopUiStyle.WarnAmberInk, 0.72f);
+            string headerText = $"房间联机信息 · 端口 {_hostPort}";
+            CoopUiStyle.DrawLeftText(b, titleFont, CoopUiStyle.ResolveLabel(titleFont, headerText, $"Host Info :{_hostPort}"), new Rectangle(_panel.X + 34, _panel.Y + 24, _panel.Width - 220, 40), Color.SaddleBrown, 0.88f);
+            CoopUiStyle.DrawLeftText(b, bodyFont, CoopUiStyle.ResolveLabel(bodyFont, $"房主 (本机) · Mod策略: {policyLabel} · 本机 {CoopModConsistency.GetLocalModCount()} Mod", $"Host · Mods: {CoopModConsistency.GetLocalModCount()}"), new Rectangle(_panel.X + 34, _panel.Y + 62, _panel.Width - 68, 24), CoopUiStyle.MutedWoodInk, 0.68f);
+
+            if (_endpointRows.Count == 0)
+            {
+                CoopUiStyle.DrawCenteredText(b, bodyFont, CoopUiStyle.ResolveLabel(bodyFont, "未检测到活跃的局域网 IPv4 地址，请检查 Wi-Fi 或热点连接", "No active IPv4 address found"), new Rectangle(_panel.X + 32, _panel.Y + 96, _panel.Width - 64, 48), CoopUiStyle.WarnAmberInk, 0.72f);
+            }
+            else
+            {
+                for (int i = 0; i < _endpointRows.Count; i++)
+                {
+                    var (row, copyBtn, ep) = _endpointRows[i];
+                    CoopUiStyle.DrawNativeCard(b, row, new Color(254, 248, 236), pressed: false, borderScale: 3f, drawShadow: false);
+                    string tag = CoopUiStyle.ResolveLabel(bodyFont, $"[{ep.CategoryLabel}]", "[LAN]");
+                    CoopUiStyle.DrawLeftText(b, bodyFont, $"{tag}  {ep.DisplayAddress}", new Rectangle(row.X + 22, row.Y + 10, copyBtn.X - row.X - 32, row.Height - 20), Color.SaddleBrown, 0.84f);
+                    CoopUiStyle.DrawNativeLabeledButton(b, bodyFont, copyBtn, "复制", "Copy", new Color(214, 245, 206), CoopUiStyle.SuccessGreenInk, _press.PressedKey == $"copy:{i}", 0.82f);
+                }
+            }
         }
         else
         {
-            for (int i = 0; i < _endpointRows.Count; i++)
+            string hostName = CoopUiStyle.SanitizeForFont(bodyFont, Game1.MasterPlayer?.Name ?? Game1.client?.serverName ?? "房主", "Host");
+            CoopUiStyle.DrawLeftText(b, titleFont, CoopUiStyle.ResolveLabel(titleFont, "房间联机信息 · 客机连接", "Co-op Info (Client)"), new Rectangle(_panel.X + 34, _panel.Y + 24, _panel.Width - 220, 40), Color.SaddleBrown, 0.88f);
+            CoopUiStyle.DrawLeftText(b, bodyFont, CoopUiStyle.ResolveLabel(bodyFont, $"房主: {hostName} · Mod策略: {policyLabel} · 本机 {CoopModConsistency.GetLocalModCount()} Mod", $"Host: {hostName} · Mods: {CoopModConsistency.GetLocalModCount()}"), new Rectangle(_panel.X + 34, _panel.Y + 62, _panel.Width - 68, 24), CoopUiStyle.MutedWoodInk, 0.68f);
+
+            // Live RTT Ping card
+            CoopUiStyle.DrawNativeCard(b, _clientPingCard, new Color(254, 248, 236), pressed: false, borderScale: 3f, drawShadow: false);
+            var (pingLabel, pingFallback, pingInk, pingBg) = FormatPingBadge(clientPingMs);
+            int pillW = Math.Clamp(_clientPingCard.Width / 3, 180, 260);
+            Rectangle pingPill = new(_clientPingCard.Right - pillW - 16, _clientPingCard.Y + 13, pillW, _clientPingCard.Height - 26);
+
+            string modLine = "往返延迟 (RTT) 每 5 秒自动刷新";
+            Color modLineInk = CoopUiStyle.MutedWoodInk;
+            long hostId = Game1.MasterPlayer?.UniqueMultiplayerID ?? 0;
+            if (hostId != 0 && CoopModConsistency.TryGetPeerReport(hostId, out ModDiffReport? hostRep) && hostRep is not null)
             {
-                var (row, copyBtn, ep) = _endpointRows[i];
-                CoopUiStyle.DrawNativeCard(b, row, new Color(254, 248, 236), pressed: false, borderScale: 3f, drawShadow: false);
-                string tag = CoopUiStyle.ResolveLabel(bodyFont, $"[{ep.CategoryLabel}]", "[LAN]");
-                CoopUiStyle.DrawLeftText(b, bodyFont, $"{tag}  {ep.DisplayAddress}", new Rectangle(row.X + 22, row.Y + 10, copyBtn.X - row.X - 32, row.Height - 20), Color.SaddleBrown, 0.84f);
-                CoopUiStyle.DrawNativeLabeledButton(b, bodyFont, copyBtn, "复制", "Copy", new Color(214, 245, 206), CoopUiStyle.SuccessGreenInk, _press.PressedKey == $"copy:{i}", 0.82f);
+                modLine = $"{hostRep.ShortSummary()} · 往返延迟每 5 秒刷新";
+                modLineInk = hostRep.HasActionableDiff ? CoopUiStyle.WarnAmberInk : CoopUiStyle.SuccessGreenInk;
             }
+
+            CoopUiStyle.DrawLeftText(b, bodyFont, CoopUiStyle.ResolveLabel(bodyFont, "当前到房主实时延迟", "Live Ping to Host"), new Rectangle(_clientPingCard.X + 22, _clientPingCard.Y + 10, pingPill.X - _clientPingCard.X - 30, 26), Color.SaddleBrown, 0.82f);
+            CoopUiStyle.DrawLeftText(b, bodyFont, CoopUiStyle.ResolveLabel(bodyFont, modLine, "RTT refreshes every 5s"), new Rectangle(_clientPingCard.X + 22, _clientPingCard.Y + 36, pingPill.X - _clientPingCard.X - 30, 22), modLineInk, 0.64f);
+            CoopUiStyle.DrawPillBadge(b, bodyFont, pingPill, pingLabel, pingFallback, pingBg, pingInk);
+
+            // Remote Host address row
+            CoopUiStyle.DrawNativeCard(b, _clientAddrRow, new Color(254, 248, 236), pressed: false, borderScale: 3f, drawShadow: false);
+            string addrDisplay = string.IsNullOrEmpty(_clientRemoteAddress) ? "已连接房主" : _clientRemoteAddress;
+            string addrTag = CoopUiStyle.ResolveLabel(bodyFont, "[房主地址]", "[Host]");
+            int addrMaxW = string.IsNullOrEmpty(_clientRemoteAddress) ? (_clientAddrRow.Width - 44) : (_clientCopyBtn.X - _clientAddrRow.X - 32);
+            CoopUiStyle.DrawLeftText(b, bodyFont, $"{addrTag}  {addrDisplay}", new Rectangle(_clientAddrRow.X + 22, _clientAddrRow.Y + 10, addrMaxW, _clientAddrRow.Height - 20), Color.SaddleBrown, 0.82f);
+            if (!string.IsNullOrEmpty(_clientRemoteAddress))
+                CoopUiStyle.DrawNativeLabeledButton(b, bodyFont, _clientCopyBtn, "复制", "Copy", new Color(214, 245, 206), CoopUiStyle.SuccessGreenInk, _press.PressedKey == "copy:client", 0.82f);
         }
 
-        // Connected farmhands panel
+        // Connected players panel
         CoopUiStyle.DrawSoftRecessedPanel(b, _peersBox);
         var onlineFarmers = Game1.getOnlineFarmers()?.ToList() ?? [];
         int maxPlayers = Math.Max(onlineFarmers.Count, MobileCoopEnhancerPlugin.GetMultiplayer()?.playerLimit ?? 4);
@@ -167,33 +265,58 @@ internal sealed class CoopHostInfoMenu : IClickableMenu
         int py = _peersBox.Y + 46;
         int rowHeight = 36;
         int shown = 0;
+        long localPlayerId = Game1.player?.UniqueMultiplayerID ?? 0;
+        long masterPlayerId = Game1.MasterPlayer?.UniqueMultiplayerID ?? 0;
+
         for (int i = 0; i < onlineFarmers.Count && py + rowHeight <= _peersBox.Bottom - 10; i++)
         {
             Farmer f = onlineFarmers[i];
-            bool isHost = f.UniqueMultiplayerID == Game1.MasterPlayer?.UniqueMultiplayerID;
+            bool isMaster = f.UniqueMultiplayerID == masterPlayerId;
+            bool isSelf = f.UniqueMultiplayerID == localPlayerId;
             string name = CoopUiStyle.SanitizeForFont(bodyFont, string.IsNullOrWhiteSpace(f.Name) ? $"玩家{i + 1}" : f.Name, $"Player {i + 1}");
 
             string status;
             Color statusColor;
-            if (isHost)
+            if (_isHost)
             {
-                status = "房主 (本机)";
-                statusColor = CoopUiStyle.SuccessGreenInk;
-            }
-            else
-            {
-                float ping = 0f;
-                try { ping = Game1.server?.getPingToClient(f.UniqueMultiplayerID) ?? 0f; } catch { }
-                string pingStr = ping > 0.5f ? $"{(int)MathF.Round(ping)}ms" : "在线";
-
-                if (CoopModConsistency.TryGetPeerReport(f.UniqueMultiplayerID, out ModDiffReport? rep) && rep is not null)
+                if (isMaster)
                 {
-                    status = $"{pingStr} · {rep.ShortSummary()}";
-                    statusColor = rep.HasActionableDiff ? CoopUiStyle.WarnAmberInk : CoopUiStyle.SuccessGreenInk;
+                    status = "房主 (本机)";
+                    statusColor = CoopUiStyle.SuccessGreenInk;
                 }
                 else
                 {
-                    status = pingStr;
+                    int pingMs = MobileCoopEnhancerPlugin.GetHostPingToClientMs(f.UniqueMultiplayerID);
+                    var (pingText, pingColor) = FormatInlinePing(pingMs);
+
+                    if (CoopModConsistency.TryGetPeerReport(f.UniqueMultiplayerID, out ModDiffReport? rep) && rep is not null)
+                    {
+                        status = $"{pingText} · {rep.ShortSummary()}";
+                        statusColor = rep.HasActionableDiff ? CoopUiStyle.WarnAmberInk : pingColor;
+                    }
+                    else
+                    {
+                        status = pingText;
+                        statusColor = pingColor;
+                    }
+                }
+            }
+            else
+            {
+                if (isMaster)
+                {
+                    var (pingText, pingColor) = FormatInlinePing(clientPingMs);
+                    status = $"房主 · {pingText}";
+                    statusColor = pingColor;
+                }
+                else if (isSelf)
+                {
+                    status = "本机 (客机)";
+                    statusColor = CoopUiStyle.SuccessGreenInk;
+                }
+                else
+                {
+                    status = "在线农夫";
                     statusColor = CoopUiStyle.MutedWoodInk;
                 }
             }
