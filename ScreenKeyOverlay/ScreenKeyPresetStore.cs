@@ -232,6 +232,22 @@ internal static class ScreenKeyPresetStore
         return fallback;
     }
 
+    internal static void SaveDiscoveredHotkeys(string pluginDir, DiscoveredHotkeyDocument doc, IMonitor monitor)
+    {
+        if (string.IsNullOrWhiteSpace(pluginDir))
+            return;
+
+        try
+        {
+            Directory.CreateDirectory(pluginDir);
+            WriteJsonAtomic(Path.Combine(pluginDir, "discovered-hotkeys.json"), doc);
+        }
+        catch (Exception ex)
+        {
+            monitor.Log($"[ScreenKeyOverlay] Failed saving discovered-hotkeys.json: {ex.Message}", LogLevel.Warn);
+        }
+    }
+
     private static ScreenKeyPreset[] CreateBuiltInPresets()
     {
         return
@@ -242,73 +258,9 @@ internal static class ScreenKeyPresetStore
                 Id = "default-smart",
                 Name = "智能识别预设",
                 Author = "ReSDW",
-                Description = "自动识别你已安装的常用模组并显示对应按键，未安装的会自动隐藏。",
-                TargetMods =
-                [
-                    "CJBok.CheatsMenu",
-                    "CJBok.ItemSpawner",
-                    "Pathoschild.LookupAnything",
-                    "Pathoschild.Automate"
-                ],
-                Buttons =
-                [
-                    new ScreenKeyButtonSpec
-                    {
-                        Id = "cjb-cheats",
-                        Label = "作弊",
-                        Keys = ["P"],
-                        Mode = ScreenKeyButtonMode.Tap,
-                        ModId = "CJBok.CheatsMenu",
-                        ModName = "CJB Cheats Menu",
-                        OnlyWhenModLoaded = true,
-                        XRatio = 0.11f,
-                        YRatio = 0.28f,
-                        SizePx = 64,
-                        ColorHex = "#335C81"
-                    },
-                    new ScreenKeyButtonSpec
-                    {
-                        Id = "cjb-items",
-                        Label = "物品",
-                        Keys = ["I"],
-                        Mode = ScreenKeyButtonMode.Tap,
-                        ModId = "CJBok.ItemSpawner",
-                        ModName = "CJB Item Spawner",
-                        OnlyWhenModLoaded = true,
-                        XRatio = 0.11f,
-                        YRatio = 0.41f,
-                        SizePx = 64,
-                        ColorHex = "#4F6D7A"
-                    },
-                    new ScreenKeyButtonSpec
-                    {
-                        Id = "lookup",
-                        Label = "查物",
-                        Keys = ["F1"],
-                        Mode = ScreenKeyButtonMode.Tap,
-                        ModId = "Pathoschild.LookupAnything",
-                        ModName = "Lookup Anything",
-                        OnlyWhenModLoaded = true,
-                        XRatio = 0.11f,
-                        YRatio = 0.54f,
-                        SizePx = 64,
-                        ColorHex = "#2E6F5E"
-                    },
-                    new ScreenKeyButtonSpec
-                    {
-                        Id = "automate",
-                        Label = "自动",
-                        Keys = ["U"],
-                        Mode = ScreenKeyButtonMode.Tap,
-                        ModId = "Pathoschild.Automate",
-                        ModName = "Automate",
-                        OnlyWhenModLoaded = true,
-                        XRatio = 0.11f,
-                        YRatio = 0.67f,
-                        SizePx = 64,
-                        ColorHex = "#5B5EA6"
-                    }
-                ]
+                Description = "空预设，请在启动器「屏幕快捷键」页一键扫描已安装模组的快捷键并按需勾选添加。",
+                TargetMods = [],
+                Buttons = []
             },
             new ScreenKeyPreset
             {

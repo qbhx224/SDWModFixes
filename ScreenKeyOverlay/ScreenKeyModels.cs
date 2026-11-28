@@ -29,6 +29,12 @@ public sealed class ScreenKeyButtonSpec
     /// <summary>Optional display name of the bound Mod for manager UI clarity.</summary>
     public string? ModName { get; set; }
 
+    /// <summary>
+    /// Optional stable hotkey identifier inside the bound Mod (e.g. "OpenMenuKey", "Controls.ToggleMenu",
+    /// or GMCM option field key). Used to allow multiple buttons per Mod and live GMCM key-change sync.
+    /// </summary>
+    public string? BindingKey { get; set; }
+
     /// <summary>If true and <see cref="ModId"/> is specified, only show this button when the Mod is loaded.</summary>
     public bool OnlyWhenModLoaded { get; set; }
 
@@ -84,11 +90,35 @@ public sealed class ScreenKeyConfig
 internal sealed class RuntimeKeyButton
 {
     public required ScreenKeyButtonSpec Spec { get; init; }
-    public required SButton[] ParsedKeys { get; init; }
+    public required SButton[] ParsedKeys { get; set; }
     public required Color BaseColor { get; init; }
     public Rectangle Bounds;
     public bool Visible;
     public bool IsPressed;
     public bool IsToggled;
     public int ActiveTouchId = -1;
+}
+
+/// <summary>
+/// Runtime-discovered hotkey snapshot written to <c>ModFixes/ScreenKeyOverlay/discovered-hotkeys.json</c>
+/// from GMCM's registered <c>SButton</c>/<c>KeybindList</c> options so ReSDW Launcher can display localized
+/// option names and live default keys even before a Mod writes <c>config.json</c>.
+/// </summary>
+public sealed class DiscoveredHotkeyDocument
+{
+    public int SchemaVersion { get; set; } = 1;
+    public DateTime CapturedAtUtc { get; set; }
+    public bool GmcmLoaded { get; set; }
+    public List<DiscoveredHotkeyEntry> Entries { get; set; } = [];
+}
+
+public sealed class DiscoveredHotkeyEntry
+{
+    public string ModId { get; set; } = string.Empty;
+    public string ModName { get; set; } = string.Empty;
+    public string BindingKey { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public List<string> Keys { get; set; } = [];
+    public bool IsBound { get; set; }
+    public string Source { get; set; } = "gmcm";
 }

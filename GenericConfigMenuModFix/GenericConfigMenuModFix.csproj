@@ -1,6 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>GenericModConfigMenu 安卓修复:渲染阶段重定向</Description>
+    <Description>GenericModConfigMenu 安卓修复:渲染阶段重定向与触屏按键选择器</Description>
     <AssemblyName>GenericConfigMenuModFix</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="xTile">
+      <HintPath>..\..\SMAPI-Android\src\DependenciesDll\xTile.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
 </Project>

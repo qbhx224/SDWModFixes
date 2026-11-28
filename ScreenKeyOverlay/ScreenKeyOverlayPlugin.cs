@@ -53,6 +53,8 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
     private static bool IsCollapsed;
     private static bool IsEditMode;
     private static bool ModsEvaluated;
+    private static bool GmcmInitialized;
+    private static int TicksAfterLaunch;
     private static int LastViewportW;
     private static int LastViewportH;
 
@@ -138,6 +140,8 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
             if (IsEditMode)
                 ExitEditMode(save: false);
             ReloadPresetAndButtons(evaluateMods: Context.IsGameLaunched);
+            if (Context.IsGameLaunched && GmcmInitialized)
+                RefreshFromGmcm(persistIfChanged: true);
             LastViewportW = 0;
         }
     }
@@ -245,6 +249,18 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
                     visibleCount++;
             }
             Monitor.Log($"[ScreenKeyOverlay] Evaluated Mod bindings: {visibleCount}/{Buttons.Count} button(s) active for installed mods.");
+        }
+
+        if (Context.IsGameLaunched && !GmcmInitialized)
+        {
+            // Wait ~10 ticks after GameLaunched so all mods finish registering their GMCM keybinds.
+            TicksAfterLaunch++;
+            if (TicksAfterLaunch >= 10)
+            {
+                GmcmInitialized = true;
+                ScreenKeyGmcmBridge.TryHookGmcmSave(Registry, Monitor, () => RefreshFromGmcm(persistIfChanged: true));
+                RefreshFromGmcm(persistIfChanged: true);
+            }
         }
 
         while (PendingTapKeys.Count > 0)
@@ -894,6 +910,20 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
             return Path.Combine(trimmed, canonicalFolderName);
 
         return trimmed;
+    }
+
+    private static void RefreshFromGmcm(bool persistIfChanged)
+    {
+        if (!ScreenKeyGmcmBridge.IsGmcmLoaded(Registry))
+            return;
+
+        DiscoveredHotkeyDocument doc = ScreenKeyGmcmBridge.CollectFromGmcm(Registry, Monitor);
+        ScreenKeyPresetStore.SaveDiscoveredHotkeys(PluginDir, doc, Monitor);
+        Monitor.Log($"[ScreenKeyOverlay] Captured {doc.Entries.Count} GMCM keybind(s) across loaded mods.");
+
+        int changed = ScreenKeyGmcmBridge.SyncButtonsWithGmcm(Buttons, doc, Monitor);
+        if (changed > 0 && persistIfChanged)
+            PersistCurrentLayout();
     }
 
     private static void PersistCurrentLayout()
