@@ -6,6 +6,15 @@
     <RootNamespace>SDWModFixes</RootNamespace>
   </PropertyGroup>
 
+  <!-- 自动从插件目录的 info.json 同步 Version / FileVersion（Shared 由自身 Shared.csproj 指定） -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'Shared' and Exists('$(MSBuildProjectDirectory)\info.json')">
+    <_InfoJsonText>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\info.json'))</_InfoJsonText>
+    <_InfoJsonVersion>$([System.Text.RegularExpressions.Regex]::Match($(_InfoJsonText), '"version"\s*:\s*"([0-9]+\.[0-9]+\.[0-9]+)"').Groups[1].Value)</_InfoJsonVersion>
+    <Version Condition="'$(_InfoJsonVersion)' != ''">$(_InfoJsonVersion)</Version>
+    <FileVersion Condition="'$(_InfoJsonVersion)' != ''">$(_InfoJsonVersion).0</FileVersion>
+    <AssemblyVersion Condition="'$(_InfoJsonVersion)' != ''">2.0.0.0</AssemblyVersion>
+  </PropertyGroup>
+
   <!--
     公共引用：均为运行时共享目录已有程序集（Stardew Assemblies），不随插件打包（Private=false）。
     StardewValley/MonoGame 来自游戏 store 解包（libs/），仅编译期引用。
