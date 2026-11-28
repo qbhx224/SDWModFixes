@@ -1,22 +1,22 @@
 {
-  "name": "电脑端界面自动缩放",
+  "name": "模组界面自动缩放",
   "version": "2.0.1",
-  "description": "自动把超出手机屏幕的电脑版模组弹窗缩小居中，方便触控点击，不会被屏幕裁切。",
+  "description": "很多电脑模组的窗口在手机上太大、按钮点不到，这个插件会自动把超出的弹窗缩进屏幕中间，方便触屏点击。",
   "hotReload": false,
   "configEditor": "schema",
   "settings": [
     {
       "key": "Enabled",
       "type": "bool",
-      "title": "开启电脑端界面自动缩放",
-      "subtitle": "自动把过大的模组弹窗缩小居中，避免超出手机屏幕",
+      "title": "开启模组弹窗自动缩放",
+      "subtitle": "模组窗口太大超出屏幕时，自动缩小并居中显示",
       "default": true
     },
     {
       "key": "MarginPx",
       "type": "int",
-      "title": "边缘安全留白",
-      "subtitle": "弹窗四周与屏幕边缘保留的距离",
+      "title": "窗口四周留边",
+      "subtitle": "缩小后的窗口距离屏幕边缘留出的空隙",
       "min": 0,
       "max": 48,
       "step": 4,
@@ -26,10 +26,10 @@
     {
       "key": "MinScale",
       "type": "double",
-      "title": "画面最小缩小比例",
-      "subtitle": "弹窗过大时允许缩小的下限，避免字太小看不清",
-      "min": 0.30,
-      "max": 0.90,
+      "title": "最小能缩到多小",
+      "subtitle": "防止窗口缩得太小、字看不清（默认 45%）",
+      "min": 0.3,
+      "max": 0.9,
       "step": 0.05,
       "display": "percent",
       "default": 0.45
@@ -37,22 +37,22 @@
     {
       "key": "RespectDisplayCutout",
       "type": "bool",
-      "title": "避开刘海屏与挖孔区域",
-      "subtitle": "防止弹窗内容被前置摄像头或屏幕圆角遮挡",
+      "title": "避开挖孔和刘海",
+      "subtitle": "自动让开前置摄像头和屏幕圆角，避免按钮被挡住",
       "default": true
     },
     {
       "key": "AutoFitDialogueBoxes",
       "type": "bool",
-      "title": "自动适配模组对话框",
-      "subtitle": "同时对模组弹出的说明框和选择框做屏幕适配",
+      "title": "同步适配模组对话框",
+      "subtitle": "把模组弹出的长说明框、选项框也一起缩进屏幕里",
       "default": true
     },
     {
       "key": "ExpandBackdropRects",
       "type": "bool",
-      "title": "背景遮罩铺满全屏",
-      "subtitle": "弹窗背后的暗色遮罩铺满整块屏幕，不留白边",
+      "title": "暗色背景铺满全屏",
+      "subtitle": "弹窗后面的半透明黑底铺满整块屏幕，边缘不露白边",
       "default": true
     }
   ]

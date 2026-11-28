@@ -1,29 +1,29 @@
 {
-  "name": "大型模组流畅优化",
+  "name": "重型模组优化",
   "version": "2.0.0",
-  "description": "优化自动化机器与小地图村民图标的刷新节奏，减少安装大量模组时的卡顿掉帧。",
+  "description": "专门给「自动化（Automate）」和「小地图（NPCMapLocations）」两个吃性能的模组减负，减少过图卡顿和掉帧；没装这两个模组时不会占用任何性能。",
   "hotReload": false,
   "configEditor": "schema",
   "settings": [
     {
       "key": "Enabled",
       "type": "bool",
-      "title": "开启大型模组流畅优化",
-      "subtitle": "自动启用切图防卡顿与小地图减负优化",
+      "title": "开启重型模组减卡优化",
+      "subtitle": "总开关，关闭后下面两项优化一起停用",
       "default": true
     },
     {
       "key": "EnableAutomateReloadThrottling",
       "type": "bool",
-      "title": "自动机器分批刷新",
-      "subtitle": "切换地图时分批处理自动化机器，避免切图瞬间掉帧",
+      "title": "自动化机器分批处理（Automate）",
+      "subtitle": "过图时不一次性刷新全部机器，改成几帧慢慢刷，避免切图瞬间卡住",
       "default": true
     },
     {
       "key": "AutomateMaxLocationsPerTick",
       "type": "int",
-      "title": "每次最多刷新地图数",
-      "subtitle": "数值越小切图越顺滑，一般保持默认 1 个即可",
+      "title": "每帧最多处理几个地图",
+      "subtitle": "数字越小过图越顺，一般保持默认 1 个就行",
       "min": 1,
       "max": 5,
       "step": 1,
@@ -33,15 +33,15 @@
     {
       "key": "EnableNpcMapProjectionCache",
       "type": "bool",
-      "title": "小地图村民位置缓存",
-      "subtitle": "减少小地图频繁重新计算村民位置带来的性能消耗",
+      "title": "小地图减少重复计算（NPCMapLocations）",
+      "subtitle": "短时间内记住村民在小地图上的位置，减少一直重复计算造成的掉帧",
       "default": true
     },
     {
       "key": "NpcMapCacheDurationMs",
       "type": "int",
-      "title": "小地图位置刷新间隔",
-      "subtitle": "间隔越长越省性能，一般保持默认 100 毫秒即可",
+      "title": "小地图位置多久更新一次",
+      "subtitle": "间隔越长越省性能，一般保持默认 100 毫秒就行",
       "min": 50,
       "max": 300,
       "step": 25,
