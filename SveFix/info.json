@@ -1,6 +1,6 @@
 {
   "name": "星露谷扩展修复（SVE）",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "targetModId": "FlashShifter.StardewValleyExpandedALL",
   "description": "装了 SVE 扩展模组建议开启：修复手机端进出扩展地图时，角色传送朝向不对或切图异常的问题。"
 }
