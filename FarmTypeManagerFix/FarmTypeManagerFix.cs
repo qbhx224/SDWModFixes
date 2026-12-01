@@ -76,7 +76,7 @@ public sealed class FarmTypeManagerFix : IMobileFixPlugin
         }
         catch (Exception ex)
         {
-            Monitor.Log($"Harmony patch \"{nameof(Monster_findPlayer_Prefix)}\" has encountered an error. Monsters might cause the game to run slower in single-player mode. Full error message: \n{ex}", LogLevel.Error);
+            Monitor.LogOnce($"Harmony patch \"{nameof(Monster_findPlayer_Prefix)}\" has encountered an error. Monsters might cause the game to run slower in single-player mode. Full error message: \n{ex}", LogLevel.Error);
             return true; //call the original method
         }
     }
@@ -91,19 +91,19 @@ public sealed class FarmTypeManagerFix : IMobileFixPlugin
 
                 if (__result == null) //if the result is somehow still null
                 {
-                    Monitor.Log($"Monster.findPlayer and Game1.player both returned null. If errors occur, please share your full log file with this mod's developer.", LogLevel.Debug);
+                    Monitor.LogOnce("Monster.findPlayer and Game1.player both returned null. If errors occur, please share your full log file with this mod's developer.", LogLevel.Debug);
                     return;
                 }
                 else
                 {
-                    Monitor.Log($"Monster.findPlayer returned null. Using Game1.player instead.", LogLevel.Trace);
+                    Monitor.LogOnce("Monster.findPlayer returned null. Using Game1.player instead.", LogLevel.Trace);
                     return;
                 }
             }
         }
         catch (Exception ex)
         {
-            Monitor.Log($"Harmony patch \"{nameof(Monster_findPlayer_Postfix)}\" has encountered an error. Full error message: \n{ex}", LogLevel.Error);
+            Monitor.LogOnce($"Harmony patch \"{nameof(Monster_findPlayer_Postfix)}\" has encountered an error. Full error message: \n{ex}", LogLevel.Error);
             return; //call the original method
         }
     }

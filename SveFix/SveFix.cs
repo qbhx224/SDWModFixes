@@ -69,19 +69,22 @@ public sealed class SveFix : IMobileFixPlugin
                 {
                     if (int.TryParse(args[WhichParameterIsFacingDirection], out int facingDirection) && facingDirection >= 0 && facingDirection <= 3) //if the value is valid
                     {
-                        Monitor.Log($"SveFix: Applying custom facing direction for LoadMap warp: {facingDirection}");
+                        Monitor.VerboseLog($"SveFix: Applying custom facing direction for LoadMap warp: {facingDirection}");
                         facingDirectionAfterWarp = facingDirection; //edit the original method's argument
                     }
                     else if (string.IsNullOrWhiteSpace(args[WhichParameterIsFacingDirection]) == false) //if the argument was invalid but NOT blank
                     {
-                        Monitor.Log($"SveFix: Couldn't parse the custom 'facing direction' value for a TMXL LoadMap property; ignoring it.", LogLevel.Debug);
+                        string locationName = Game1.player.currentLocation?.Name ?? Game1.currentLocation?.Name ?? "null";
+                        Monitor.LogOnce(
+                            $"SveFix: Ignoring invalid LoadMap facing direction '{args[WhichParameterIsFacingDirection]}' at '{locationName}' ({(int)tile.X},{(int)tile.Y}). TouchAction='{property}'.",
+                            LogLevel.Debug);
                     }
                 }
             }
         }
         catch (Exception ex)
         {
-            Monitor.Log($"SveFix: Harmony patch \"{nameof(Sve_TMXMapFacingDir_warpFarmer)}\" has encountered an error. LoadMap tile properties might ignore their custom \"facing direction\" values. Full error message: \n{ex}", LogLevel.Error);
+            Monitor.LogOnce($"SveFix: Harmony patch \"{nameof(Sve_TMXMapFacingDir_warpFarmer)}\" has encountered an error. LoadMap tile properties might ignore their custom \"facing direction\" values. Full error message: \n{ex}", LogLevel.Error);
         }
     }
 }
