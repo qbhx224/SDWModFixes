@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Reflection.Emit;
 using HarmonyLib;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -60,8 +61,8 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
     private static MenuAutoFitConfig Config = new();
     private static Harmony? Patcher;
 
-    // Lightweight fixed-size caches (avoids ConditionalWeakTable on Mono .NET 9 ARM64).
-    private static readonly List<SpriteBatchState> BatchStates = new(4);
+    private const int BatchStateCapacity = 16;
+    private static readonly List<SpriteBatchState> BatchStates = new(BatchStateCapacity);
     private static readonly HashSet<Type> InspectedTypes = [];
     private static readonly HashSet<Type> UnsupportedTypes = [];
     private static readonly HashSet<MethodBase> PatchedMethods = [];
@@ -69,6 +70,7 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
     private static readonly Dictionary<Type, FieldInfo[]> ComponentFieldCache = [];
 
     private static readonly FieldInfo? GlobalMatrixField = AccessTools.Field(typeof(SpriteBatch), "globalMatrix");
+    private static readonly FieldInfo? SpriteBatchBeginCalledField = AccessTools.Field(typeof(SpriteBatch), "_beginCalled");
     private static readonly FieldInfo? DialogueXField = AccessTools.Field(typeof(DialogueBox), "x");
     private static readonly FieldInfo? DialogueYField = AccessTools.Field(typeof(DialogueBox), "y");
     private static readonly FieldInfo? DialogueQuestionHeightField = AccessTools.Field(typeof(DialogueBox), "heightForQuestions");
@@ -231,7 +233,8 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
 
     private static void PatchMenuHierarchy(Type startType)
     {
-        if (Patcher is null)
+        Harmony? harmony = Patcher;
+        if (harmony is null)
             return;
 
         for (Type? current = startType; current is not null && typeof(IClickableMenu).IsAssignableFrom(current); current = current.BaseType)
@@ -239,43 +242,54 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
             if (!InspectedTypes.Add(current))
                 continue;
 
-            const BindingFlags flags = BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-            foreach (MethodInfo method in current.GetMethods(flags))
+            MethodInfo? inspecting = null;
+            try
             {
-                if (method.IsAbstract || method.ContainsGenericParameters || PatchedMethods.Contains(method))
-                    continue;
-
-                // Skip menu types that directly manipulate RenderTargets or ScissorRectangle.
-                if (current.Assembly != typeof(IClickableMenu).Assembly && UsesUnsafeGraphicsState(method))
-                    UnsupportedTypes.Add(current);
-
-                ParameterInfo[] parameters = method.GetParameters();
-                string? prefix = null;
-                string? finalizer = null;
-
-                if (method.Name == "draw" && parameters.Length == 1 && parameters[0].ParameterType == typeof(SpriteBatch))
+                const BindingFlags flags = BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+                foreach (MethodInfo method in current.GetMethods(flags))
                 {
-                    prefix = nameof(Prefix_Menu_Draw);
-                    finalizer = nameof(Finalizer_Menu_Draw);
-                }
-                else if (method.Name is ("receiveLeftClick" or "receiveRightClick" or "performHoverAction" or "leftClickHeld" or "releaseLeftClick")
-                    && parameters.Length >= 2
-                    && parameters[0].ParameterType == typeof(int)
-                    && parameters[1].ParameterType == typeof(int))
-                {
-                    prefix = nameof(Prefix_Menu_PointerInput);
-                    finalizer = nameof(Finalizer_Menu_Callback);
-                }
-                else if ((method.Name == "update" && parameters.Length == 1 && parameters[0].ParameterType == typeof(GameTime))
-                    || (method.Name == "receiveScrollWheelAction" && parameters.Length == 1 && parameters[0].ParameterType == typeof(int)))
-                {
-                    prefix = nameof(Prefix_Menu_Update);
-                    finalizer = nameof(Finalizer_Menu_Callback);
-                }
+                    inspecting = method;
+                    if (method.IsAbstract || method.ContainsGenericParameters || PatchedMethods.Contains(method))
+                        continue;
 
-                if (prefix is not null && finalizer is not null)
-                {
-                    Patcher.Patch(
+                    ParameterInfo[] parameters = method.GetParameters();
+                    string? prefix = null;
+                    string? finalizer = null;
+
+                    if (method.Name == "draw" && parameters.Length == 1 && parameters[0].ParameterType == typeof(SpriteBatch))
+                    {
+                        prefix = nameof(Prefix_Menu_Draw);
+                        finalizer = nameof(Finalizer_Menu_Draw);
+                    }
+                    else if (method.Name is ("receiveLeftClick" or "receiveRightClick" or "performHoverAction" or "leftClickHeld" or "releaseLeftClick")
+                        && parameters.Length >= 2
+                        && parameters[0].ParameterType == typeof(int)
+                        && parameters[1].ParameterType == typeof(int))
+                    {
+                        prefix = nameof(Prefix_Menu_PointerInput);
+                        finalizer = nameof(Finalizer_Menu_Callback);
+                    }
+                    else if ((method.Name == "update" && parameters.Length == 1 && parameters[0].ParameterType == typeof(GameTime))
+                        || (method.Name == "receiveScrollWheelAction" && parameters.Length == 1 && parameters[0].ParameterType == typeof(int)))
+                    {
+                        prefix = nameof(Prefix_Menu_Update);
+                        finalizer = nameof(Finalizer_Menu_Callback);
+                    }
+
+                    if (prefix is not null && HasExceptionFilter(method))
+                    {
+                        UnsupportedTypes.Add(current);
+                        Monitor.LogOnce($"[MenuAutoFit] Skipping {current.FullName}.{method.Name} because it has an exception filter.", LogLevel.Debug);
+                        break;
+                    }
+
+                    if (current.Assembly != typeof(IClickableMenu).Assembly && !UnsupportedTypes.Contains(current) && UsesUnsafeGraphicsState(method))
+                        UnsupportedTypes.Add(current);
+
+                    if (prefix is null || finalizer is null || UnsupportedTypes.Contains(current))
+                        continue;
+
+                    harmony.Patch(
                         original: method,
                         prefix: new HarmonyMethod(typeof(MenuAutoFitPlugin), prefix),
                         finalizer: new HarmonyMethod(typeof(MenuAutoFitPlugin), finalizer)
@@ -283,29 +297,56 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
                     PatchedMethods.Add(method);
                 }
             }
+            catch (Exception ex)
+            {
+                UnsupportedTypes.Add(current);
+                string target = inspecting is null ? current.FullName ?? current.Name : $"{current.FullName}.{inspecting.Name}";
+                Monitor.LogOnce($"[MenuAutoFit] Skipping incompatible menu method {target}: {ex.Message}", LogLevel.Warn);
+            }
         }
     }
 
-    private static bool UsesUnsafeGraphicsState(MethodInfo method)
-    {
-        if (method.GetMethodBody() is null)
-            return false;
+    private static bool HasExceptionFilter(MethodInfo method)
+        => method.GetMethodBody()?.ExceptionHandlingClauses.Any(clause => (clause.Flags & ExceptionHandlingClauseOptions.Filter) != 0) == true;
 
+    private static bool UsesUnsafeGraphicsState(MethodInfo method)
+        => method.DeclaringType is { } menuType && UsesUnsafeGraphicsState(method, menuType, [], remainingDepth: 2);
+
+    private static bool UsesUnsafeGraphicsState(MethodInfo method, Type menuType, HashSet<MethodBase> visited, int remainingDepth)
+    {
+        if (method.GetMethodBody() is null || !visited.Add(method))
+            return false;
         try
         {
-            foreach (CodeInstruction ins in PatchProcessor.GetOriginalInstructions(method))
+            foreach (CodeInstruction instruction in PatchProcessor.GetOriginalInstructions(method))
             {
-                if (ins.operand is MethodInfo target
-                    && target.DeclaringType == typeof(GraphicsDevice)
-                    && target.Name is ("SetRenderTarget" or "SetRenderTargets" or "set_ScissorRectangle"))
+                if (instruction.operand is not MethodInfo { DeclaringType: { } targetType } target
+                    || (instruction.opcode != OpCodes.Call && instruction.opcode != OpCodes.Callvirt
+                        && instruction.opcode != OpCodes.Ldftn && instruction.opcode != OpCodes.Ldvirtftn))
+                    continue;
+
+                if (targetType == typeof(GraphicsDevice) && target.Name is ("SetRenderTarget" or "SetRenderTargets" or "set_ScissorRectangle"))
+                    return true;
+
+                if (remainingDepth > 0 && targetType.Assembly == menuType.Assembly && IsInMenuType(targetType, menuType)
+                    && UsesUnsafeGraphicsState(target, menuType, visited, remainingDepth - 1))
                     return true;
             }
+            return false;
         }
-        catch
+        finally
         {
-            return true;
+            visited.Remove(method);
         }
+    }
 
+    private static bool IsInMenuType(Type declaringType, Type menuType)
+    {
+        for (Type? current = declaringType; current is not null; current = current.DeclaringType)
+        {
+            if (current == menuType)
+                return true;
+        }
         return false;
     }
 
@@ -359,6 +400,8 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
     {
         layout = default;
         Type menuType = menu.GetType();
+        if (IsUnsupportedType(menuType))
+            return false;
 
         if (Config.AutoFitDialogueBoxes
             && IsNativeDialogueType(menuType)
@@ -380,7 +423,7 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
             return AutoFitLayout.TryCompute(dlgBounds, GetSafeUiViewport(), Config.MinScale, Config.MaxScale, out layout);
         }
 
-        if (!IsEligibleModMenu(menuType) || menu.width <= 0 || menu.height <= 0 || IsUnsupportedType(menuType))
+        if (!IsEligibleModMenu(menuType) || menu.width <= 0 || menu.height <= 0)
             return false;
 
         Rectangle bounds = new(menu.xPositionOnScreen, menu.yPositionOnScreen, menu.width, menu.height);
@@ -446,15 +489,17 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
 
     private static SpriteBatchState GetOrCreateBatchState(SpriteBatch batch)
     {
-        for (int i = 0; i < BatchStates.Count; i++)
-        {
-            if (ReferenceEquals(BatchStates[i].Batch, batch))
-                return BatchStates[i];
-        }
+        if (TryGetBatchState(batch) is { } existing)
+            return existing;
 
+        if (BatchStates.Count >= BatchStateCapacity)
+        {
+            int inactive = BatchStates.FindIndex(static entry => !entry.Active
+                && !ReferenceEquals(entry.Batch, Game1.spriteBatch) && !IsBatchActive(entry.Batch));
+            if (inactive >= 0)
+                BatchStates.RemoveAt(inactive);
+        }
         SpriteBatchState state = new() { Batch = batch };
-        if (BatchStates.Count >= 4)
-            BatchStates.RemoveAt(0);
         BatchStates.Add(state);
         return state;
     }
@@ -468,6 +513,9 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
         }
         return null;
     }
+
+    private static bool IsBatchActive(SpriteBatch batch)
+        => SpriteBatchBeginCalledField?.GetValue(batch) is bool active ? active : TryGetBatchState(batch)?.Active == true;
 
     private static void Prefix_SpriteBatch_Begin(
         SpriteBatch __instance,
@@ -513,12 +561,12 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
 
     private static void Postfix_SpriteBatch_End(SpriteBatch __instance)
     {
-        if (Game1.activeClickableMenu is null && CurrentScope is null)
+        if (TryGetBatchState(__instance) is not { } state)
             return;
 
-        SpriteBatchState? state = TryGetBatchState(__instance);
-        if (state is not null)
-            state.Active = false;
+        state.Active = false;
+        if (!ReferenceEquals(__instance, Game1.spriteBatch))
+            BatchStates.Remove(state);
     }
 
     private static void Prefix_SpriteBatch_DrawRect(SpriteBatch __instance, Texture2D __0, ref Rectangle __1, Color color)
@@ -563,7 +611,7 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
         }
 
         SpriteBatchState? batchState = TryGetBatchState(__0);
-        if (batchState is null || !batchState.Active || batchState.Rasterizer?.ScissorTestEnable == true)
+        if (batchState is null || !IsBatchActive(__0) || batchState.Rasterizer?.ScissorTestEnable == true)
         {
             ClearPresentedIf(__instance);
             return;
@@ -580,25 +628,41 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
         if (__state is null || __state.Batch is null || __state.SavedState is null)
             return;
 
+        bool restored = false;
         try
         {
-            if (TryGetBatchState(__state.Batch)?.Active == true)
+            if (IsBatchActive(__state.Batch))
                 __state.Batch.End();
+        }
+        catch (Exception ex)
+        {
+            Monitor.LogOnce($"[MenuAutoFit] Could not end the scaled sprite batch: {ex.Message}", LogLevel.Warn);
         }
         finally
         {
             CurrentScope = null;
-            __state.SavedState.Begin(__state.Batch);
+            try
+            {
+                if (!IsBatchActive(__state.Batch))
+                {
+                    __state.SavedState.Begin(__state.Batch);
+                    restored = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                Monitor.LogOnce($"[MenuAutoFit] Could not restore the sprite batch: {ex.Message}", LogLevel.Warn);
+            }
+        }
 
-            if (__exception is null)
-            {
-                LastPresentedMenu = new WeakReference<IClickableMenu>(__state.Menu);
-                LastPresentedLayout = __state.Layout;
-            }
-            else
-            {
-                ClearPresentedIf(__state.Menu);
-            }
+        if (__exception is null && restored)
+        {
+            LastPresentedMenu = new WeakReference<IClickableMenu>(__state.Menu);
+            LastPresentedLayout = __state.Layout;
+        }
+        else
+        {
+            ClearPresentedIf(__state.Menu);
         }
     }
 
@@ -641,7 +705,8 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
 
     private static bool TryGetPresentedLayout(IClickableMenu menu, out AutoFitLayout layout)
     {
-        if (LastPresentedMenu is not null && LastPresentedMenu.TryGetTarget(out IClickableMenu? target) && ReferenceEquals(target, menu))
+        if (LastPresentedMenu is not null && LastPresentedMenu.TryGetTarget(out IClickableMenu? target)
+            && ReferenceEquals(target, menu) && !IsUnsupportedType(menu.GetType()))
         {
             layout = LastPresentedLayout;
             return true;

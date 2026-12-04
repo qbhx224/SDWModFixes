@@ -1,6 +1,6 @@
 {
   "name": "屏幕快捷键",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "在游戏画面上加一排可自定义的虚拟按键，方便手机按键盘快捷键打开模组菜单；支持在启动器扫描模组快捷键并在游戏内随 GMCM 改键实时同步。",
   "hotReload": true,
   "configEditor": "screen_key_overlay",
@@ -22,7 +22,8 @@
     "ActivePresetId": "default-smart",
     "Opacity": 0.78,
     "GlobalScale": 1.0,
-    "StartCollapsed": false,
+    "StartCollapsed": true,
+    "AutoCollapseAfterPress": true,
     "HideInCutscenes": true,
     "HideOnTitleScreen": true,
     "HideInGameMenu": true,

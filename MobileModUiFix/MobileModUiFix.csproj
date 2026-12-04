@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>第三方模组界面的安卓键盘与返回按钮适配</Description>
+    <AssemblyName>MobileModUiFix</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="xTile">
+      <HintPath>..\..\SMAPI-Android\src\DependenciesDll\xTile.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Compile Include="..\Shared\DeferredTouch.cs;..\Shared\MobilePatch.cs" />
+    <None Update="info.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

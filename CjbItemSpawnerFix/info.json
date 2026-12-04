@@ -1,0 +1,7 @@
+{
+  "name": "CJB 物品生成手机适配",
+  "version": "1.0.0",
+  "targetModId": "CJBok.ItemSpawner",
+  "description": "手机上打开 CJB 物品生成器时显示完整的 36 格物品栏，修正翻页箭头和搜索键盘，并支持在物品栏上下滑动翻页。",
+  "hotReload": false
+}

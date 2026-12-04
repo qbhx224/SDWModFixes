@@ -407,15 +407,17 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
 
     private static void Postfix_TouchPanel_GetState(ref TouchCollection __result)
     {
-        if (__result.Count == 0 || !ShouldShowOverlay())
+        if (__result.Count == 0)
             return;
 
+        bool allowNewTouches = ShouldShowOverlay();
         int uiW = Game1.uiViewport.Width;
         int uiH = Game1.uiViewport.Height;
         if (uiW <= 0 || uiH <= 0)
             return;
 
-        EnsureLayout(uiW, uiH);
+        if (allowNewTouches)
+            EnsureLayout(uiW, uiH);
 
         int dispW = TouchPanel.DisplayWidth > 0 ? TouchPanel.DisplayWidth : (Game1.graphics?.GraphicsDevice?.Viewport.Width ?? uiW);
         int dispH = TouchPanel.DisplayHeight > 0 ? TouchPanel.DisplayHeight : (Game1.graphics?.GraphicsDevice?.Viewport.Height ?? uiH);
@@ -427,7 +429,7 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
         {
             TouchLocation tl = __result[i];
             Vector2 pos = new(tl.Position.X * scaleX, tl.Position.Y * scaleY);
-            if (IsTouchOwnedOrHitsOverlay(tl, pos))
+            if (IsTouchOwnedOrHitsOverlay(tl, pos, allowNewTouches))
             {
                 anyClaimed = true;
                 break;
@@ -442,7 +444,7 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
         {
             TouchLocation tl = __result[i];
             Vector2 pos = new(tl.Position.X * scaleX, tl.Position.Y * scaleY);
-            if (HandleOverlayTouch(tl, pos, uiW, uiH))
+            if (HandleOverlayTouch(tl, pos, uiW, uiH, allowNewTouches))
                 continue;
 
             (passThrough ??= new List<TouchLocation>(__result.Count)).Add(tl);
@@ -453,13 +455,13 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
             : new TouchCollection(passThrough.ToArray());
     }
 
-    private static bool IsTouchOwnedOrHitsOverlay(TouchLocation tl, Vector2 pos)
+    private static bool IsTouchOwnedOrHitsOverlay(TouchLocation tl, Vector2 pos, bool allowNewTouches)
     {
         if (tl.Id == ToggleTouchId || tl.Id == EditBarTouchId)
             return true;
 
         Point pt = new((int)pos.X, (int)pos.Y);
-        if (tl.State == TouchLocationState.Pressed)
+        if (allowNewTouches && tl.State == TouchLocationState.Pressed)
         {
             if (IsEditMode && EditBarBounds.Contains(pt))
                 return true;
@@ -467,27 +469,24 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
                 return true;
         }
 
-        if (!IsCollapsed)
+        for (int i = 0; i < Buttons.Count; i++)
         {
-            for (int i = 0; i < Buttons.Count; i++)
-            {
-                RuntimeKeyButton btn = Buttons[i];
-                if (!btn.Visible)
-                    continue;
-                if (tl.Id == btn.ActiveTouchId || (tl.State == TouchLocationState.Pressed && btn.Bounds.Contains(pt)))
-                    return true;
-            }
+            RuntimeKeyButton btn = Buttons[i];
+            if (tl.Id == btn.ActiveTouchId
+                || (allowNewTouches && !IsCollapsed && btn.Visible && tl.State == TouchLocationState.Pressed && btn.Bounds.Contains(pt)))
+                return true;
         }
 
         return false;
     }
 
-    private static bool HandleOverlayTouch(TouchLocation tl, Vector2 pos, int vpW, int vpH)
+    private static bool HandleOverlayTouch(TouchLocation tl, Vector2 pos, int vpW, int vpH, bool allowNewTouches)
     {
         Point pt = new((int)pos.X, (int)pos.Y);
 
         // 0. Rectangular Edit-mode top toolbar (Save / Reset / Cancel)
-        if (IsEditMode && (tl.Id == EditBarTouchId || (EditBarTouchId == -1 && tl.State == TouchLocationState.Pressed && EditBarBounds.Contains(pt))))
+        if (IsEditMode && (tl.Id == EditBarTouchId
+            || (allowNewTouches && EditBarTouchId == -1 && tl.State == TouchLocationState.Pressed && EditBarBounds.Contains(pt))))
         {
             switch (tl.State)
             {
@@ -514,8 +513,9 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
             return true;
         }
 
-        // 1. Keyboard toggle button (short tap collapses/expands; long press enters edit mode; in edit mode drags freely)
-        if (tl.Id == ToggleTouchId || (ToggleTouchId == -1 && tl.State == TouchLocationState.Pressed && TogglePillBounds.Contains(pt)))
+        // 1. The keyboard toggle moves the whole layout in edit mode.
+        if (tl.Id == ToggleTouchId
+            || (allowNewTouches && ToggleTouchId == -1 && tl.State == TouchLocationState.Pressed && TogglePillBounds.Contains(pt)))
         {
             switch (tl.State)
             {
@@ -534,11 +534,7 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
                 case TouchLocationState.Moved:
                     if (IsEditMode && DraggingTogglePill)
                     {
-                        int newX = Math.Clamp((int)(pos.X - ToggleDragOffset.X), 6, Math.Max(6, vpW - TogglePillBounds.Width - 6));
-                        int newY = Math.Clamp((int)(pos.Y - ToggleDragOffset.Y), 6, Math.Max(6, vpH - TogglePillBounds.Height - 6));
-                        TogglePillBounds = new Rectangle(newX, newY, TogglePillBounds.Width, TogglePillBounds.Height);
-                        Config.TogglePillXRatio = (float)newX / Math.Max(1, vpW);
-                        Config.TogglePillYRatio = (float)newY / Math.Max(1, vpH);
+                        MoveLayoutGroup(pos - ToggleDragOffset, vpW, vpH);
                         ToggleLongPressTriggered = true;
                     }
                     else if (Vector2.DistanceSquared(pos, ToggleTouchStartPos) > 225f)
@@ -562,18 +558,13 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
             return true;
         }
 
-        if (IsCollapsed)
-            return false;
-
         // 2. Action buttons handling
         for (int i = 0; i < Buttons.Count; i++)
         {
             RuntimeKeyButton btn = Buttons[i];
-            if (!btn.Visible)
-                continue;
-
             bool match = tl.Id == btn.ActiveTouchId
-                || (btn.ActiveTouchId == -1 && tl.State == TouchLocationState.Pressed && btn.Bounds.Contains(pt));
+                || (allowNewTouches && !IsCollapsed && btn.Visible && btn.ActiveTouchId == -1
+                    && tl.State == TouchLocationState.Pressed && btn.Bounds.Contains(pt));
             if (!match)
                 continue;
 
@@ -610,12 +601,57 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
                     btn.IsPressed = false;
                     if (ReferenceEquals(DraggingButton, btn))
                         DraggingButton = null;
+                    if (tl.State == TouchLocationState.Released && !IsEditMode
+                        && Config.AutoCollapseAfterPress && btn.Spec.Mode == ScreenKeyButtonMode.Tap)
+                        IsCollapsed = true;
                     break;
             }
             return true;
         }
 
         return false;
+    }
+
+    private static void MoveLayoutGroup(Vector2 desiredPillPosition, int viewportWidth, int viewportHeight)
+    {
+        Rectangle group = TogglePillBounds;
+        foreach (RuntimeKeyButton button in Buttons)
+        {
+            if (button.Visible)
+                group = Rectangle.Union(group, button.Bounds);
+        }
+
+        int desiredDx = (int)desiredPillPosition.X - TogglePillBounds.X;
+        int desiredDy = (int)desiredPillPosition.Y - TogglePillBounds.Y;
+        int minDx = 6 - group.Left;
+        int maxDx = viewportWidth - 6 - group.Right;
+        int minDy = 6 - group.Top;
+        int maxDy = viewportHeight - 6 - group.Bottom;
+        int dx = minDx <= maxDx ? Math.Clamp(desiredDx, minDx, maxDx) : 0;
+        int dy = minDy <= maxDy ? Math.Clamp(desiredDy, minDy, maxDy) : 0;
+        if (dx == 0 && dy == 0)
+            return;
+
+        TogglePillBounds.Offset(dx, dy);
+        Config.TogglePillXRatio = (float)TogglePillBounds.X / viewportWidth;
+        Config.TogglePillYRatio = (float)TogglePillBounds.Y / viewportHeight;
+
+        float dxRatio = (float)dx / viewportWidth;
+        float dyRatio = (float)dy / viewportHeight;
+        foreach (RuntimeKeyButton button in Buttons)
+        {
+            if (button.Visible)
+            {
+                button.Bounds.Offset(dx, dy);
+                button.Spec.XRatio = (float)button.Bounds.X / viewportWidth;
+                button.Spec.YRatio = (float)button.Bounds.Y / viewportHeight;
+            }
+            else
+            {
+                button.Spec.XRatio = Math.Clamp(button.Spec.XRatio + dxRatio, 0.01f, 0.92f);
+                button.Spec.YRatio = Math.Clamp(button.Spec.YRatio + dyRatio, 0.01f, 0.92f);
+            }
+        }
     }
 
     private static void TriggerButtonPress(RuntimeKeyButton btn)

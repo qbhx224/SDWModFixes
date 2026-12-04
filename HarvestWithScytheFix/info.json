@@ -1,0 +1,6 @@
+{
+  "name": "镰刀收割修复（Harvest With Scythe）",
+  "version": "2.0.0",
+  "targetModId": "bcmpinc.HarvestWithScythe",
+  "description": "装了「镰刀收割（Harvest With Scythe）」建议开启：修复安卓版采集交互字节码偏移导致的启动红字报错，让镰刀收割与采集判定完整生效。"
+}

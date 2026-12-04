@@ -1,0 +1,40 @@
+{
+  "name": "LookupAnything 手机适配",
+  "version": "1.0.0",
+  "targetModId": "Pathoschild.LookupAnything",
+  "description": "修正 LookupAnything 模组的手机搜索键盘和页面裁剪，支持上下滑动、按查询键后点选目标，以及在地图上原地长按查询。",
+  "hotReload": false,
+  "configEditor": "schema",
+  "settings": [
+    {
+      "key": "EnableAimMode",
+      "type": "bool",
+      "title": "开启点选查询",
+      "subtitle": "按查询键后，轻点想查询的目标。再按一次取消。",
+      "default": true
+    },
+    {
+      "key": "EnableLongPress",
+      "type": "bool",
+      "title": "在地图上长按查询",
+      "subtitle": "没有打开菜单时，手指停在目标上即可查询。",
+      "default": true
+    },
+    {
+      "key": "LongPressMs",
+      "type": "int",
+      "title": "长按触发时间",
+      "min": 200,
+      "max": 1500,
+      "step": 50,
+      "unit": "毫秒",
+      "default": 450
+    },
+    {
+      "key": "EnableTouchDragScroll",
+      "type": "bool",
+      "title": "滑动滚动详情和搜索结果",
+      "default": true
+    }
+  ]
+}

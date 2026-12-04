@@ -1,0 +1,30 @@
+{
+  "name": "Mod 界面触控与键盘适配",
+  "version": "1.1.0",
+  "description": "为第三方模组的搜索框和命名框补全软键盘，为缺少返回按钮的界面补上原生按钮，并放大剧情跳过按钮。",
+  "hotReload": false,
+  "configEditor": "schema",
+  "settings": [
+    {
+      "key": "EnableTextInput",
+      "type": "bool",
+      "title": "自动补全 Mod 输入框软键盘",
+      "subtitle": "点击第三方 Mod 的搜索框或命名框时自动弹出手机软键盘，已有专属适配的界面自动让路。",
+      "default": true
+    },
+    {
+      "key": "EnableBackButton",
+      "type": "bool",
+      "title": "为无关闭按钮的 Mod 界面补右上角返回键",
+      "subtitle": "当 Mod 界面未显示关闭/返回按钮时在右上角补一个原生按钮，点击优先返回上一级页面。",
+      "default": true
+    },
+    {
+      "key": "EnlargeCutsceneSkip",
+      "type": "bool",
+      "title": "放大剧情右上角「跳过」按钮",
+      "subtitle": "将过场动画右上角的跳过按钮放大至 1.5 倍，点按更顺手。",
+      "default": true
+    }
+  ]
+}

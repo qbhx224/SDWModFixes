@@ -11,7 +11,7 @@ namespace SDWModFixes;
 public sealed class UnlockableBundlesModFix : IMobileFixPlugin
 {
     static IMonitor Monitor = null!;
-    static Assembly asm;
+    private static MethodInfo? ModConstructorPostfix;
 
     public int ApiVersion => 2;
 
@@ -25,28 +25,30 @@ public sealed class UnlockableBundlesModFix : IMobileFixPlugin
     static void OnPostModEntry(IMod mod)
     {
         Monitor.Log("[ModFixPlugin] OnPostModEntry on UnlockableBundlesModFix");
-        var harmony = new Harmony("DLX.Bundles");
-        var InvPage_Ctor = AccessTools.Constructor(typeof(InventoryPage), [typeof(int), typeof(int), typeof(int), typeof(int)]);
-        harmony.Unpatch(InvPage_Ctor, Mod_Constructor_Postfix_MethodInfo);
-        Monitor.Log("Unpatched: " + Mod_Constructor_Postfix_MethodInfo);
-    }
+        if (ModConstructorPostfix is not { } postfix
+            || AccessTools.Constructor(typeof(InventoryPage), [typeof(int), typeof(int), typeof(int), typeof(int)]) is not { } constructor)
+            return;
 
-    static Type Mod_InventoryPage_Type;
-    static MethodInfo Mod_Constructor_Postfix_MethodInfo;
+        var harmony = new Harmony("DLX.Bundles");
+        harmony.Unpatch(constructor, postfix);
+        Monitor.Log("Unpatched: " + postfix);
+    }
 
     private static void OnModLoaded(Assembly assembly)
     {
         Monitor.Log("[ModFixPlugin] Start UnlockableBundlesModFix");
-        asm = assembly;
 
         var harmony = new Harmony("SDWModFixes.UnlockableBundlesModFix");
         try
         {
-            Mod_InventoryPage_Type = asm.GetType("Unlockable_Bundles.Lib._InventoryPage");
-            Mod_Constructor_Postfix_MethodInfo = AccessTools.Method(Mod_InventoryPage_Type, "Constructor_Postfix");
+            ModConstructorPostfix = assembly.GetType("Unlockable_Bundles.Lib._InventoryPage") is { } modPage
+                ? AccessTools.Method(modPage, "Constructor_Postfix")
+                : null;
+            if (ModConstructorPostfix is null || AccessTools.Method(typeof(GameMenu), "setupMenus") is not { } setupMenus)
+                return;
 
             harmony.Patch(
-                original: AccessTools.Method(typeof(GameMenu), "setupMenus"),
+                original: setupMenus,
                 postfix: new(typeof(UnlockableBundlesModFix), nameof(Postfix_GameMenu_setupMenus))
             );
         }
@@ -62,20 +64,19 @@ public sealed class UnlockableBundlesModFix : IMobileFixPlugin
         GameMenu __instance,
         bool standardTabs, bool optionsOnly)
     {
-        if (__instance.pages.Count == 0)
+        if (__instance.pages.Count == 0 || __instance.pages[0] is not InventoryPage inventoryPage
+            || inventoryPage.inventory is not { } menu || ModConstructorPostfix is not { } postfix)
             return;
 
-        var inventoryPage = __instance.pages[0] as InventoryPage;
-        var menu = inventoryPage.inventory;
-
-        //prepare state
         inventoryPage.organizeButton = menu.organizeButton;
         inventoryPage.junimoNoteIcon = __instance.junimoNoteIcon;
-
-        //ready
-        Mod_Constructor_Postfix_MethodInfo.Invoke(null, [inventoryPage]);
-
-        //restore
-        inventoryPage.organizeButton = inventoryPage.junimoNoteIcon = null;
+        try
+        {
+            postfix.Invoke(null, [inventoryPage]);
+        }
+        finally
+        {
+            inventoryPage.organizeButton = inventoryPage.junimoNoteIcon = null;
+        }
     }
 }

@@ -1,6 +1,6 @@
 {
   "name": "时尚装扮界面修复（Fashion Sense）",
-  "version": "2.0.0",
+  "version": "2.0.2",
   "targetModId": "PeacefulEnd.FashionSense",
-  "description": "装了 Fashion Sense 换装模组必开：修复手机端换发型、换衣服界面按钮失效和滑块数字歪掉的问题。"
+  "description": "装了 Fashion Sense 换装模组必开：修复手机端换发型、换衣服界面按钮失效和滑块数字歪掉的问题，输入套装名称后立即刷新确定按钮，点击右上角关闭可返回套装列表。"
 }

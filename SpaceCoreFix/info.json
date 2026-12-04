@@ -1,6 +1,6 @@
 {
   "name": "太空核心修复（SpaceCore）",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "targetModId": "spacechase0.SpaceCore",
-  "description": "装了 SpaceCore 前置模组必开：修复它在手机上容易报错闪退的问题，还能加快启动和读档速度。"
+  "description": "原生兼容 Nexus 官方原版 SpaceCore，也支持 NRT 改版。修复安卓版补丁加载、存档序列化和技能增益兼容问题。"
 }

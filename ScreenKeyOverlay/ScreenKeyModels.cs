@@ -71,7 +71,8 @@ public sealed class ScreenKeyConfig
     public string ActivePresetId { get; set; } = "default-smart";
     public float Opacity { get; set; } = 0.78f;
     public float GlobalScale { get; set; } = 1.0f;
-    public bool StartCollapsed { get; set; } = false;
+    public bool StartCollapsed { get; set; } = true;
+    public bool AutoCollapseAfterPress { get; set; } = true;
     public bool HideInCutscenes { get; set; } = true;
     public bool HideOnTitleScreen { get; set; } = true;
     public bool HideInGameMenu { get; set; } = true;

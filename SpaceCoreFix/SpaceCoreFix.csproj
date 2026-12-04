@@ -1,6 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>SpaceCore 安卓修复:禁掉 GatherLocals</Description>
+    <Description>SpaceCore 官方原版与 NRT 改版的安卓兼容补丁</Description>
     <AssemblyName>SpaceCoreFix</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="SMAPI.Toolkit.CoreInterfaces">
+      <HintPath>..\..\SMAPI-Android\src\SMAPI\bin\Android Release\SMAPI.Toolkit.CoreInterfaces.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
 </Project>

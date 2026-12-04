@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Harvest With Scythe 安卓采集交互修复</Description>
+    <AssemblyName>HarvestWithScytheFix</AssemblyName>
+  </PropertyGroup>
+</Project>

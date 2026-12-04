@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Lookup Anything 安卓查询界面、键盘与触控适配</Description>
+    <AssemblyName>LookupAnythingFix</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="xTile">
+      <HintPath>..\..\SMAPI-Android\src\DependenciesDll\xTile.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Compile Include="..\Shared\DeferredTouch.cs;..\Shared\MobilePatch.cs" />
+    <None Update="info.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

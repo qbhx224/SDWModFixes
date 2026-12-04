@@ -3,4 +3,10 @@
     <Description>FashionSense 安卓修复:捏脸界面与滑杆对齐</Description>
     <AssemblyName>FashionSenseModFix</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="xTile">
+      <HintPath>..\..\SMAPI-Android\src\DependenciesDll\xTile.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
 </Project>
