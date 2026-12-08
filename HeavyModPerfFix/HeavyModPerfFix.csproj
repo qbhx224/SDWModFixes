@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>大型 Mod 安卓按需性能优化插件（Automate 分帧重载 / NPCMapLocations 投影缓存）</Description>
+    <Description>重型模组兼容性补丁，提供 Automate 分帧重载、小地图投影缓存和过夜内存清理</Description>
     <AssemblyName>HeavyModPerfFix</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <None Update="info.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

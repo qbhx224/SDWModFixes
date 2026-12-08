@@ -9,7 +9,6 @@ using Microsoft.Xna.Framework.Graphics;
 using SDWModFixes.Shared;
 using StardewModdingAPI;
 using StardewModdingAPI.Mobile;
-using StardewModdingAPI.Mobile.Facade;
 using StardewValley;
 using StardewValley.Menus;
 using StardewValley.Quests;
@@ -18,7 +17,7 @@ using SObject = StardewValley.Object;
 
 namespace SDWModFixes;
 
-/// <summary>Adapts the upstream and NRT builds of SpaceCore to the Android game and .NET runtime.</summary>
+/// <summary>Adapts upstream and community Android builds of SpaceCore to the Android game and .NET runtime.</summary>
 public sealed class SpaceCoreFix : IMobileFixPlugin
 {
     private const string ModTypeName = "SpaceCore.SpaceCore";
@@ -89,6 +88,9 @@ public sealed class SpaceCoreFix : IMobileFixPlugin
         }
 
         Type? savePatcher = asm.GetType("SpaceCore.Patches.SaveGamePatcher");
+        TryPatch(harmony, monitor, FindMethod(savePatcher, "GetLoadEnumeratorMethods", Type.EmptyTypes), fix,
+            prefix: nameof(Prefix_GetLoadEnumeratorMethods));
+
         MethodInfo? serializeProxy = FindMethod(savePatcher, "SerializeProxy", [typeof(XmlWriter), typeof(object)]);
         if (serializeProxy is not { IsStatic: true })
             return;
@@ -105,6 +107,50 @@ public sealed class SpaceCoreFix : IMobileFixPlugin
     }
 
     private static bool Prefix_GatherLocals() => false;
+
+    private static bool Prefix_GetLoadEnumeratorMethods(ref IEnumerable<MethodBase> __result)
+    {
+        var ret = new List<MethodBase>();
+        foreach (Type nested in typeof(SaveGame).GetNestedTypes(BindingFlags.NonPublic))
+        {
+            if (nested.Name.Contains("getLoadEnumerator", StringComparison.Ordinal))
+            {
+                MethodInfo? moveNext = nested.GetMethod("MoveNext", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (moveNext is not null)
+                    ret.Add(moveNext);
+            }
+            else if (nested.Name.Contains("<>", StringComparison.Ordinal) && nested.Name != "<>c")
+            {
+                foreach (MethodInfo m in nested.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+                {
+                    if (m.Name.Contains("getLoadEnumerator", StringComparison.Ordinal) && m.GetParameters().Length == 0)
+                    {
+                        ret.Add(m);
+                        break;
+                    }
+                }
+            }
+        }
+
+        foreach (MethodInfo m in typeof(LoadGameMenu).GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
+        {
+            if (m.Name.Contains("<FindSaveGames>", StringComparison.Ordinal)
+                && (m.Name.Contains("TryReadSaveData", StringComparison.Ordinal)
+                    || m.Name.Contains("TryReadSaveInfo", StringComparison.Ordinal)))
+            {
+                ret.Add(m);
+            }
+        }
+
+        // Android 1.6.15.3 legitimately contains 5 targets (extra TryReadSaveInfo/TryReadSaveData local function).
+        // Returning them directly preserves all SpaceCore deserialization hooks without emitting the PC-only "expected 4" warning.
+        MethodInfo? tryReadSaveFile = AccessTools.Method(typeof(SaveGame), "TryReadSaveFile");
+        if (tryReadSaveFile is not null)
+            ret.Add(tryReadSaveFile);
+
+        __result = ret;
+        return false;
+    }
 
     private static bool Prefix_HarmonyPatcherApply(Mod __0, object[] __1, MethodBase __originalMethod, ref Harmony __result)
     {
@@ -265,7 +311,7 @@ public sealed class SpaceCoreFix : IMobileFixPlugin
         if (alreadyInitialized)
             return false;
 
-        // NRT waits for its own warmup here. Its worker calls InitializeSerializer through the per-type guard.
+        // Community Android builds wait for their own warmup here; their worker calls InitializeSerializer through the per-type guard.
         if (AccessTools.DeclaredField(manager, "m_taskInitializeSerializers")?.GetValue(__instance) is Task)
             return true;
 
@@ -304,9 +350,11 @@ public sealed class SpaceCoreFix : IMobileFixPlugin
         return instruction.operand switch
         {
             FieldInfo field => instruction.opcode == OpCodes.Ldsfld
-                && field.DeclaringType == typeof(SaveGame) && field.Name == nameof(SaveGameFacade.farmerSerializer),
+                && field.DeclaringType == typeof(SaveGame) && field.Name == "farmerSerializer",
             MethodInfo method => instruction.opcode == OpCodes.Call
-                && method.DeclaringType == typeof(SaveGameFacade) && method.Name == "get_" + nameof(SaveGameFacade.farmerSerializer),
+                && method.Name == "get_farmerSerializer"
+                && method.DeclaringType is { } declaringType
+                && typeof(SaveGame).IsAssignableFrom(declaringType),
             _ => false
         };
     }

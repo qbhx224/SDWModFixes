@@ -21,19 +21,28 @@ internal static class TextInputAdapter
         ? AccessTools.Property(effectField.FieldType, "TransformMatrix")
         : null;
     private static readonly FieldInfo? GlobalMatrixField = AccessTools.Field(typeof(SpriteBatch), "globalMatrix");
+    private static Harmony? PatchHarmony;
     private static IMonitor Monitor = null!;
     private static volatile bool HasCjbFix;
     private static volatile bool HasLookupFix;
+    private static int StardewUiPatched;
+    private static PropertyInfo? StardewUiTextProp;
+    private static PropertyInfo? StardewUiPlaceholderProp;
+    private static PropertyInfo? StardewUiMaxLengthProp;
+    private static FieldInfo? StardewUiInterceptorField;
+    private static MethodInfo? StardewUiReleaseMethod;
     private static List<DrawnTextBox> DrawingBoxes = [];
     private static List<DrawnTextBox> VisibleBoxes = [];
     private static PendingTap? PendingPress;
     private static TextResult? PendingTextResult;
+    private static StardewUiTextResult? PendingStardewUiResult;
     private static TextBox? StatusBarBox;
     private static int LastExternalKeyboardTick = int.MinValue;
     [ThreadStatic] private static bool OpeningFallbackKeyboard;
 
     internal static bool ApplyPatches(Harmony harmony, IMonitor monitor)
     {
+        PatchHarmony = harmony;
         Monitor = monitor;
         var patch = new MobilePatch(harmony, monitor, typeof(TextInputAdapter));
         patch.Apply(AccessTools.DeclaredMethod(typeof(TextBox), "ShowAndroidKeyboard", Type.EmptyTypes), prefix: nameof(Prefix_ExternalKeyboard));
@@ -59,7 +68,88 @@ internal static class TextInputAdapter
             case "LookupAnythingFix":
                 HasLookupFix = true;
                 break;
+            case "StardewUI":
+                TryPatchStardewUiTextInput(assembly);
+                break;
         }
+    }
+
+    private static void TryPatchStardewUiTextInput(Assembly stardewUiAssembly)
+    {
+        if (PatchHarmony is null || Interlocked.CompareExchange(ref StardewUiPatched, 1, 0) != 0)
+            return;
+
+        try
+        {
+            Type? textInputType = stardewUiAssembly.GetType("StardewUI.Widgets.TextInput", throwOnError: false);
+            MethodInfo? captureMethod = textInputType is null
+                ? null
+                : AccessTools.DeclaredMethod(textInputType, "Capture", [typeof(Vector2)]);
+            if (textInputType is null || captureMethod is null)
+            {
+                Interlocked.Exchange(ref StardewUiPatched, 0);
+                return;
+            }
+
+            StardewUiTextProp = AccessTools.Property(textInputType, "Text");
+            StardewUiPlaceholderProp = AccessTools.Property(textInputType, "Placeholder");
+            StardewUiMaxLengthProp = AccessTools.Property(textInputType, "MaxLength");
+            StardewUiInterceptorField = AccessTools.Field(textInputType, "textBoxInterceptor");
+            StardewUiReleaseMethod = AccessTools.DeclaredMethod(textInputType, "Release", Type.EmptyTypes);
+
+            var patch = new MobilePatch(PatchHarmony, Monitor, typeof(TextInputAdapter));
+            if (patch.Apply(captureMethod, prefix: nameof(Prefix_StardewUiTextInputCapture)))
+                Monitor.Log("[MobileModUiFix] Patched StardewUI.Widgets.TextInput for Android soft keyboard.", LogLevel.Info);
+            else
+                Interlocked.Exchange(ref StardewUiPatched, 0);
+        }
+        catch (Exception ex)
+        {
+            Interlocked.Exchange(ref StardewUiPatched, 0);
+            Monitor.LogOnce($"[MobileModUiFix] Failed to patch StardewUI.Widgets.TextInput: {ex.Message}", LogLevel.Warn);
+        }
+    }
+
+    private static bool Prefix_StardewUiTextInputCapture(object __instance)
+    {
+        if (IsKeyboardOpen || IsResetPending)
+            return false;
+
+        try
+        {
+            StardewUiReleaseMethod?.Invoke(__instance, null);
+        }
+        catch { }
+
+        string currentText = StardewUiTextProp?.GetValue(__instance) as string ?? "";
+        string placeholder = StardewUiPlaceholderProp?.GetValue(__instance) as string ?? "";
+        TextBox? interceptor = StardewUiInterceptorField?.GetValue(__instance) as TextBox;
+        var targetRef = new WeakReference<object>(__instance);
+
+        OpeningFallbackKeyboard = true;
+        try
+        {
+            Task<string> task = KeyboardInput.Show(placeholder, "", currentText, false);
+            if (interceptor is not null)
+                StatusBarBox = interceptor;
+            _ = task.ContinueWith(completed =>
+            {
+                if (completed.IsCompletedSuccessfully && completed.Result is { } value)
+                    Interlocked.Exchange(ref PendingStardewUiResult, new StardewUiTextResult(targetRef, value));
+                else if (completed.Exception is { } error)
+                    Monitor.LogOnce($"[MobileModUiFix] StardewUI keyboard failed: {error.GetBaseException().Message}", LogLevel.Warn);
+            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        }
+        catch (Exception ex)
+        {
+            Monitor.LogOnce($"[MobileModUiFix] Couldn't open Android keyboard for StardewUI: {ex.Message}", LogLevel.Warn);
+        }
+        finally
+        {
+            OpeningFallbackKeyboard = false;
+        }
+
+        return false;
     }
 
     internal static void BeginFrame() => DrawingBoxes.Clear();
@@ -196,17 +286,34 @@ internal static class TextInputAdapter
     private static void ApplyTextResult()
     {
         TextResult? result = Interlocked.Exchange(ref PendingTextResult, null);
-        if (result is null || !result.Box.TryGetTarget(out TextBox? box))
-            return;
-
-        try
+        if (result is not null && result.Box.TryGetTarget(out TextBox? box))
         {
-            box.Text = box.numbersOnly ? new string(result.Value.Where(char.IsDigit).ToArray()) : result.Value;
-            box.Selected = false;
+            try
+            {
+                box.Text = box.numbersOnly ? new string(result.Value.Where(char.IsDigit).ToArray()) : result.Value;
+                box.Selected = false;
+            }
+            catch (Exception ex)
+            {
+                Monitor.LogOnce($"[MobileModUiFix] Couldn't apply keyboard input: {ex.Message}", LogLevel.Warn);
+            }
         }
-        catch (Exception ex)
+
+        StardewUiTextResult? uiResult = Interlocked.Exchange(ref PendingStardewUiResult, null);
+        if (uiResult is not null && uiResult.Input.TryGetTarget(out object? uiInput))
         {
-            Monitor.LogOnce($"[MobileModUiFix] Couldn't apply keyboard input: {ex.Message}", LogLevel.Warn);
+            try
+            {
+                string value = uiResult.Value;
+                if (StardewUiMaxLengthProp?.GetValue(uiInput) is int maxLen && maxLen > 0 && value.Length > maxLen)
+                    value = value[..maxLen];
+                StardewUiTextProp?.SetValue(uiInput, value);
+                StardewUiReleaseMethod?.Invoke(uiInput, null);
+            }
+            catch (Exception ex)
+            {
+                Monitor.LogOnce($"[MobileModUiFix] Couldn't apply StardewUI keyboard input: {ex.Message}", LogLevel.Warn);
+            }
         }
     }
 
@@ -254,6 +361,7 @@ internal static class TextInputAdapter
     internal static void Reset()
     {
         Interlocked.Exchange(ref PendingPress, null);
+        Interlocked.Exchange(ref PendingStardewUiResult, null);
         StatusBarBox = null;
         DrawingBoxes.Clear();
         VisibleBoxes.Clear();
@@ -262,4 +370,5 @@ internal static class TextInputAdapter
     private readonly record struct DrawnTextBox(WeakReference<TextBox> Box, Rectangle ScreenBounds, WeakReference<IClickableMenu> Menu);
     private sealed record PendingTap(WeakReference<TextBox> Box, WeakReference<IClickableMenu> Menu, int PressedTick);
     private sealed record TextResult(WeakReference<TextBox> Box, string Value);
+    private sealed record StardewUiTextResult(WeakReference<object> Input, string Value);
 }

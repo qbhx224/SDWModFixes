@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>SpaceCore 官方原版与 NRT 改版的安卓兼容补丁</Description>
+    <Description>SpaceCore 官方原版与社区安卓改版的安卓兼容补丁</Description>
     <AssemblyName>SpaceCoreFix</AssemblyName>
   </PropertyGroup>
   <ItemGroup>

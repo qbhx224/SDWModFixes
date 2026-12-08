@@ -1,6 +1,6 @@
 {
   "name": "模组界面自动缩放",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "很多电脑模组的窗口在手机上太大、按钮点不到，这个插件会自动把超出的弹窗缩进屏幕中间，方便触屏点击。",
   "hotReload": false,
   "configEditor": "schema",

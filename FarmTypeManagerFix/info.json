@@ -1,6 +1,6 @@
 {
   "name": "刷怪与采集修复（FTM）",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "targetModId": "Esca.FarmTypeManager",
-  "description": "装了 FTM（常见于 SVE 等大扩展）建议开启：修复扩展地图里刷怪、矿石和采集点报错的问题，单人游玩时还能减轻怪物寻路卡顿。"
+  "description": "装了 FTM（常见于 SVE 等大扩展）建议开启：修复扩展地图里刷怪、矿石和采集点报错的问题，单人游玩减轻怪物寻路卡顿，并跳过未变更配置的重复写盘。"
 }

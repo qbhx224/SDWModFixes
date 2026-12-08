@@ -30,6 +30,7 @@ public sealed class MobileModUiFixPlugin : IMobileFixPlugin
             return;
 
         registry.RegisterOnCorePatched(_ => ApplyPatches(registry, config));
+        ModDrawCompatAdapter.Register(registry);
         if (config.EnableTextInput || config.EnableBackButton)
         {
             registry.RegisterOnGameUpdating(OnGameUpdating);

@@ -1,6 +1,6 @@
 {
   "name": "太空核心修复（SpaceCore）",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "targetModId": "spacechase0.SpaceCore",
-  "description": "原生兼容 Nexus 官方原版 SpaceCore，也支持 NRT 改版。修复安卓版补丁加载、存档序列化和技能增益兼容问题。"
+  "description": "原生兼容 Nexus 官方原版 SpaceCore，也支持社区安卓改版。修复安卓版补丁加载、存档序列化和技能增益兼容问题。"
 }

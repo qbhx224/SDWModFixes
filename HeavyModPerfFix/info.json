@@ -1,7 +1,7 @@
 {
   "name": "重型模组优化",
-  "version": "2.0.0",
-  "description": "专门给「自动化（Automate）」和「小地图（NPCMapLocations）」两个吃性能的模组减负，减少过图卡顿和掉帧；没装这两个模组时不会占用任何性能。",
+  "version": "2.2.0",
+  "description": "为自动化（Automate）分批刷新机器，减少小地图（NPCMapLocations）与生产进度条（ObjectProgressBars）的重复计算与内存分配，并在过夜黑屏或退回标题页时清理闲置贴图与内存。",
   "hotReload": false,
   "configEditor": "schema",
   "settings": [
@@ -9,7 +9,7 @@
       "key": "Enabled",
       "type": "bool",
       "title": "开启重型模组减卡优化",
-      "subtitle": "总开关，关闭后下面两项优化一起停用",
+      "subtitle": "关闭后停用所有优化，包括过夜和退回标题页时的内存清理",
       "default": true
     },
     {
@@ -47,6 +47,35 @@
       "step": 25,
       "unit": "毫秒",
       "default": 100
+    },
+    {
+      "key": "EnableSleepMemoryCleanup",
+      "type": "bool",
+      "title": "过夜自动清理冗余贴图与内存",
+      "subtitle": "睡觉黑屏或退回标题页时，内存偏高自动释放不再使用的贴图与原生内存，降低连玩多天闪退风险",
+      "default": true
+    },
+    {
+      "key": "SleepCleanupRssThresholdMb",
+      "type": "int",
+      "title": "触发清理的内存门槛",
+      "subtitle": "物理内存超过这个值才在过夜时清理，低于门槛直接跳过不影响过夜速度",
+      "min": 1024,
+      "max": 4096,
+      "step": 128,
+      "unit": "MB",
+      "default": 1600
+    },
+    {
+      "key": "SleepCleanupMinDayInterval",
+      "type": "int",
+      "title": "最短清理间隔",
+      "subtitle": "两次过夜清理之间最少隔几天（返回标题页时不受此限制）",
+      "min": 1,
+      "max": 14,
+      "step": 1,
+      "unit": "天",
+      "default": 2
     }
   ]
 }

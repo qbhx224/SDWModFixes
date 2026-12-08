@@ -246,6 +246,9 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
             try
             {
                 const BindingFlags flags = BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+                List<(MethodInfo Method, string Prefix, string Finalizer)> candidates = [];
+                bool unsupported = UnsupportedTypes.Contains(current);
+
                 foreach (MethodInfo method in current.GetMethods(flags))
                 {
                     inspecting = method;
@@ -278,17 +281,37 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
 
                     if (prefix is not null && HasExceptionFilter(method))
                     {
-                        UnsupportedTypes.Add(current);
+                        unsupported = true;
                         Monitor.LogOnce($"[MenuAutoFit] Skipping {current.FullName}.{method.Name} because it has an exception filter.", LogLevel.Debug);
                         break;
                     }
 
-                    if (current.Assembly != typeof(IClickableMenu).Assembly && !UnsupportedTypes.Contains(current) && UsesUnsafeGraphicsState(method))
-                        UnsupportedTypes.Add(current);
+                    if (prefix is not null && HasByRefLikeLocal(method))
+                    {
+                        unsupported = true;
+                        Monitor.LogOnce($"[MenuAutoFit] Skipping {current.FullName}.{method.Name} because it contains a ref struct local (Mono ARM64 JIT OP_STOREV_MEMBASE hazard).", LogLevel.Debug);
+                        break;
+                    }
 
-                    if (prefix is null || finalizer is null || UnsupportedTypes.Contains(current))
-                        continue;
+                    if (current.Assembly != typeof(IClickableMenu).Assembly && !unsupported && UsesUnsafeGraphicsState(method))
+                    {
+                        unsupported = true;
+                        break;
+                    }
 
+                    if (prefix is not null && finalizer is not null)
+                        candidates.Add((method, prefix, finalizer));
+                }
+
+                if (unsupported)
+                {
+                    UnsupportedTypes.Add(current);
+                    continue;
+                }
+
+                foreach ((MethodInfo method, string prefix, string finalizer) in candidates)
+                {
+                    inspecting = method;
                     harmony.Patch(
                         original: method,
                         prefix: new HarmonyMethod(typeof(MenuAutoFitPlugin), prefix),
@@ -308,6 +331,27 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
 
     private static bool HasExceptionFilter(MethodInfo method)
         => method.GetMethodBody()?.ExceptionHandlingClauses.Any(clause => (clause.Flags & ExceptionHandlingClauseOptions.Filter) != 0) == true;
+
+    private static bool HasByRefLikeLocal(MethodInfo method)
+    {
+        MethodBody? body = method.GetMethodBody();
+        if (body is not null)
+        {
+            foreach (LocalVariableInfo local in body.LocalVariables)
+            {
+                if (local.LocalType.IsByRefLike)
+                    return true;
+            }
+        }
+
+        foreach (ParameterInfo param in method.GetParameters())
+        {
+            if (param.ParameterType.IsByRefLike)
+                return true;
+        }
+
+        return false;
+    }
 
     private static bool UsesUnsafeGraphicsState(MethodInfo method)
         => method.DeclaringType is { } menuType && UsesUnsafeGraphicsState(method, menuType, [], remainingDepth: 2);
