@@ -1,0 +1,10 @@
+{
+  "name": "额外机器与动物配置修复（ExtraMachineConfig / ExtraAnimalConfig）",
+  "version": "1.0.0",
+  "targetModId": "selph.ExtraMachineConfig",
+  "targetModIds": [
+    "selph.ExtraMachineConfig",
+    "selph.ExtraAnimalConfig"
+  ],
+  "description": "装了「额外机器配置（ExtraMachineConfig）」或「额外动物配置（ExtraAnimalConfig）」建议开启：修复安卓版合成页与畜棚交互字节码差异导致的启动报错，让两款前置框架完整生效。"
+}

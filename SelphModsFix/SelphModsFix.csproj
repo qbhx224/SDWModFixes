@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>额外机器配置 / 额外动物配置（Selph 系列）安卓兼容修复</Description>
+    <AssemblyName>SelphModsFix</AssemblyName>
+  </PropertyGroup>
+</Project>
