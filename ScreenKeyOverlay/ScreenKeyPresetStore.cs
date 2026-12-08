@@ -13,6 +13,7 @@ namespace SDWModFixes;
 internal static class ScreenKeyPresetStore
 {
     public const string ShareCodePrefix = "SDWKEY1:";
+    public const string SmapiCommandKeyToken = "SMAPI_COMMAND";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -28,6 +29,9 @@ internal static class ScreenKeyPresetStore
         WriteIndented = false
     };
 
+    public const string DefaultPresetId = "profile-default";
+    private static readonly string[] ObsoletePresetIds = ["default-smart", "pc-utility", "profile-vanilla"];
+
     internal static void EnsureSeeded(string pluginDir, IMonitor monitor)
     {
         if (string.IsNullOrWhiteSpace(pluginDir))
@@ -39,12 +43,19 @@ internal static class ScreenKeyPresetStore
             string presetsDir = Path.Combine(pluginDir, "presets");
             Directory.CreateDirectory(presetsDir);
 
-            foreach (ScreenKeyPreset preset in CreateBuiltInPresets())
+            // Remove deprecated legacy presets and vanilla (no-mod) preset if present.
+            foreach (string obsolete in ObsoletePresetIds)
             {
-                string path = Path.Combine(presetsDir, preset.Id + ".json");
-                if (!File.Exists(path))
-                    WriteJsonAtomic(path, preset);
+                string obsoletePath = Path.Combine(presetsDir, obsolete + ".json");
+                if (File.Exists(obsoletePath))
+                {
+                    try { File.Delete(obsoletePath); } catch { }
+                }
             }
+
+            string defaultPath = Path.Combine(presetsDir, DefaultPresetId + ".json");
+            if (!File.Exists(defaultPath) && !Directory.EnumerateFiles(presetsDir, "*.json").Any())
+                WriteJsonAtomic(defaultPath, CreateDefaultProfilePreset());
 
             string configPath = Path.Combine(pluginDir, "config.json");
             if (!File.Exists(configPath))
@@ -76,10 +87,13 @@ internal static class ScreenKeyPresetStore
             cfg.GlobalScale = Math.Clamp(cfg.GlobalScale, 0.6f, 1.6f);
             cfg.TogglePillXRatio = Math.Clamp(cfg.TogglePillXRatio, 0.01f, 0.95f);
             cfg.TogglePillYRatio = Math.Clamp(cfg.TogglePillYRatio, 0.02f, 0.92f);
-            cfg.ActivePresetId = string.IsNullOrWhiteSpace(cfg.ActivePresetId)
-                || string.Equals(cfg.ActivePresetId.Trim(), "cjb-minimal", StringComparison.OrdinalIgnoreCase)
-                ? "default-smart"
-                : cfg.ActivePresetId.Trim();
+            string rawActive = cfg.ActivePresetId?.Trim() ?? string.Empty;
+            cfg.ActivePresetId = string.IsNullOrWhiteSpace(rawActive)
+                || string.Equals(rawActive, "cjb-minimal", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(rawActive, "default-smart", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(rawActive, "pc-utility", StringComparison.OrdinalIgnoreCase)
+                ? DefaultPresetId
+                : rawActive;
             cfg.ButtonShape = string.Equals(cfg.ButtonShape, "circle", StringComparison.OrdinalIgnoreCase) ? "circle" : "rounded";
             cfg.CustomButtons ??= [];
             return cfg;
@@ -108,7 +122,18 @@ internal static class ScreenKeyPresetStore
 
     internal static ScreenKeyPreset LoadPreset(string pluginDir, string presetId, IMonitor monitor)
     {
-        if (!string.IsNullOrWhiteSpace(pluginDir))
+        if (string.Equals(presetId?.Trim(), "profile-vanilla", StringComparison.OrdinalIgnoreCase))
+        {
+            return new ScreenKeyPreset
+            {
+                SchemaVersion = 1,
+                Id = "profile-vanilla",
+                Name = "原版无模组",
+                Buttons = []
+            };
+        }
+
+        if (!string.IsNullOrWhiteSpace(pluginDir) && !string.IsNullOrWhiteSpace(presetId))
         {
             string safeId = Path.GetFileNameWithoutExtension(presetId);
             string path = Path.Combine(pluginDir, "presets", safeId + ".json");
@@ -121,6 +146,12 @@ internal static class ScreenKeyPresetStore
                     {
                         loaded.Buttons ??= [];
                         loaded.TargetMods ??= [];
+                        if (!loaded.StarterButtonsSeeded && loaded.Buttons.Count == 0)
+                        {
+                            loaded.Buttons = CreateStarterButtons();
+                            loaded.StarterButtonsSeeded = true;
+                            WriteJsonAtomic(path, loaded);
+                        }
                         return loaded;
                     }
                 }
@@ -131,8 +162,7 @@ internal static class ScreenKeyPresetStore
             }
         }
 
-        return CreateBuiltInPresets().FirstOrDefault(p => string.Equals(p.Id, presetId, StringComparison.OrdinalIgnoreCase))
-            ?? CreateBuiltInPresets()[0];
+        return CreateDefaultProfilePreset();
     }
 
     internal static void SavePreset(string pluginDir, ScreenKeyPreset preset, IMonitor monitor)
@@ -248,38 +278,60 @@ internal static class ScreenKeyPresetStore
         }
     }
 
-    private static ScreenKeyPreset[] CreateBuiltInPresets()
+    internal static bool IsSmapiCommandButton(IEnumerable<string>? keyNames)
     {
-        return
-        [
-            new ScreenKeyPreset
-            {
-                SchemaVersion = 1,
-                Id = "default-smart",
-                Name = "智能识别预设",
-                Author = "ReSDW",
-                Description = "空预设，请在启动器「屏幕快捷键」页一键扫描已安装模组的快捷键并按需勾选添加。",
-                TargetMods = [],
-                Buttons = []
-            },
-            new ScreenKeyPreset
-            {
-                SchemaVersion = 1,
-                Id = "pc-utility",
-                Name = "通用功能键",
-                Author = "ReSDW",
-                Description = "提供常用的 Shift（锁定）、Ctrl（按住）、Tab、F1 通用键位。",
-                TargetMods = [],
-                Buttons =
-                [
-                    new ScreenKeyButtonSpec { Id = "key-shift", Label = "Shift", Keys = ["LeftShift"], Mode = ScreenKeyButtonMode.Toggle, XRatio = 0.11f, YRatio = 0.28f, SizePx = 64, ColorHex = "#4A586E" },
-                    new ScreenKeyButtonSpec { Id = "key-ctrl", Label = "Ctrl", Keys = ["LeftControl"], Mode = ScreenKeyButtonMode.Hold, XRatio = 0.11f, YRatio = 0.41f, SizePx = 64, ColorHex = "#4A586E" },
-                    new ScreenKeyButtonSpec { Id = "key-tab", Label = "Tab", Keys = ["Tab"], Mode = ScreenKeyButtonMode.Tap, XRatio = 0.11f, YRatio = 0.54f, SizePx = 64, ColorHex = "#4A586E" },
-                    new ScreenKeyButtonSpec { Id = "key-f1", Label = "F1", Keys = ["F1"], Mode = ScreenKeyButtonMode.Tap, XRatio = 0.11f, YRatio = 0.67f, SizePx = 64, ColorHex = "#4A586E" }
-                ]
-            }
-        ];
+        if (keyNames is null)
+            return false;
+        foreach (string raw in keyNames)
+        {
+            if (string.Equals(raw?.Trim(), SmapiCommandKeyToken, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
     }
+
+    internal static List<ScreenKeyButtonSpec> CreateStarterButtons() =>
+    [
+        new ScreenKeyButtonSpec
+        {
+            Id = "builtin-emote",
+            Label = "表情",
+            Keys = ["Y"],
+            Mode = ScreenKeyButtonMode.Tap,
+            OnlyWhenModLoaded = false,
+            XRatio = 0.11f,
+            YRatio = 0.27f,
+            SizePx = 64,
+            ColorHex = "#3D6B5E",
+            Enabled = true
+        },
+        new ScreenKeyButtonSpec
+        {
+            Id = "builtin-smapi-cmd",
+            Label = "命令",
+            Keys = [SmapiCommandKeyToken],
+            Mode = ScreenKeyButtonMode.Tap,
+            OnlyWhenModLoaded = false,
+            XRatio = 0.20f,
+            YRatio = 0.27f,
+            SizePx = 64,
+            ColorHex = "#4A586E",
+            Enabled = true
+        }
+    ];
+
+    private static ScreenKeyPreset CreateDefaultProfilePreset() =>
+        new()
+        {
+            SchemaVersion = 1,
+            Id = DefaultPresetId,
+            Name = "默认方案（全部模组）",
+            Author = "ReSDW",
+            Description = "默认内置「表情」与「SMAPI 命令」按钮；可在启动器「屏幕快捷键」页一键扫描已安装模组的快捷键并按需勾选添加。",
+            TargetMods = [],
+            Buttons = CreateStarterButtons(),
+            StarterButtonsSeeded = true
+        };
 
     private static void WriteJsonAtomic<T>(string path, T value)
     {

@@ -58,6 +58,7 @@ public sealed class ScreenKeyPreset
     public string Description { get; set; } = string.Empty;
     public List<string> TargetMods { get; set; } = [];
     public List<ScreenKeyButtonSpec> Buttons { get; set; } = [];
+    public bool StarterButtonsSeeded { get; set; }
 }
 
 /// <summary>
@@ -68,7 +69,7 @@ public sealed class ScreenKeyConfig
 {
     public int SchemaVersion { get; set; } = 1;
     public bool Enabled { get; set; } = true;
-    public string ActivePresetId { get; set; } = "default-smart";
+    public string ActivePresetId { get; set; } = "profile-default";
     public float Opacity { get; set; } = 0.78f;
     public float GlobalScale { get; set; } = 1.0f;
     public bool StartCollapsed { get; set; } = true;
@@ -92,6 +93,7 @@ internal sealed class RuntimeKeyButton
 {
     public required ScreenKeyButtonSpec Spec { get; init; }
     public required SButton[] ParsedKeys { get; set; }
+    public bool IsSmapiCommand { get; init; }
     public required Color BaseColor { get; init; }
     public Rectangle Bounds;
     public bool Visible;

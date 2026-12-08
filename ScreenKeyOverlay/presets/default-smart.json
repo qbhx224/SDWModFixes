@@ -1,9 +1,0 @@
-{
-  "SchemaVersion": 1,
-  "Id": "default-smart",
-  "Name": "智能识别预设",
-  "Author": "ReSDW",
-  "Description": "空预设，请在启动器「屏幕快捷键」页一键扫描已安装模组的快捷键并按需勾选添加。",
-  "TargetMods": [],
-  "Buttons": []
-}

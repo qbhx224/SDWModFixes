@@ -24,6 +24,7 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
 
     private const int TogglePillSizeBase = 64;
     private const double LongPressEditSeconds = 0.55;
+    private const int TapDebounceTicks = 6; // ~100ms anti-double-trigger guard (inspired by VirtualKeyboard)
 
     // Native Minigames\TitleButtons wooden plaque frame (27x25).
     // 9-slice border (L=5, R=5, T=6, B=6) + clean interior parchment sample (7,7,13,1)
@@ -49,6 +50,9 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
     private static ScreenKeyPreset ActivePreset = new();
     private static List<RuntimeKeyButton> Buttons = [];
     private static readonly Queue<SButton> PendingTapKeys = new();
+    private static readonly System.Collections.Concurrent.ConcurrentQueue<string> PendingHudNotices = new();
+    private static volatile bool CommandPromptOpen;
+    private static string LastConsoleCommand = string.Empty;
 
     private static bool IsCollapsed;
     private static bool IsEditMode;
@@ -57,6 +61,18 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
     private static int TicksAfterLaunch;
     private static int LastViewportW;
     private static int LastViewportH;
+    private static int LastToolbarInsetLeft;
+    private static int LastToolbarInsetTop;
+    private static IClickableMenu? LastActiveMenu;
+    private static int LastTogglePressTick = -100;
+    private static readonly Dictionary<string, int> LastButtonPressTicks = new(StringComparer.OrdinalIgnoreCase);
+
+    // Cached reflection members for Android Toolbar safe-area detection
+    private static readonly FieldInfo? VerticalToolbarField = AccessTools.Field(typeof(Options), "verticalToolbar");
+    private static readonly FieldInfo? ToolbarPaddingXField = AccessTools.Field(typeof(Game1), "toolbarPaddingX");
+    private static readonly FieldInfo? ToolbarAlignTopField = AccessTools.Field(typeof(StardewValley.Menus.Toolbar), "alignTop");
+    private static readonly PropertyInfo? ToolbarItemSlotSizeProp = AccessTools.Property(typeof(StardewValley.Menus.Toolbar), "itemSlotSize");
+    private static readonly FieldInfo? ToolbarHeightField = AccessTools.Field(typeof(StardewValley.Menus.Toolbar), "toolbarHeight");
 
     // Layout rects in Game1.uiViewport coordinates
     private static Rectangle TogglePillBounds;
@@ -186,8 +202,9 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
             if (!spec.Enabled)
                 continue;
 
-            SButton[] keys = ScreenKeyPresetStore.ParseKeys(spec.Keys);
-            if (keys.Length == 0)
+            bool isSmapiCmd = ScreenKeyPresetStore.IsSmapiCommandButton(spec.Keys);
+            SButton[] keys = isSmapiCmd ? [] : ScreenKeyPresetStore.ParseKeys(spec.Keys);
+            if (!isSmapiCmd && keys.Length == 0)
                 continue;
 
             bool visible = !spec.OnlyWhenModLoaded || string.IsNullOrWhiteSpace(spec.ModId);
@@ -198,6 +215,7 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
             {
                 Spec = spec,
                 ParsedKeys = keys,
+                IsSmapiCommand = isSmapiCmd,
                 BaseColor = ScreenKeyPresetStore.ParseHexColor(spec.ColorHex, new Color(255, 240, 210)),
                 Visible = visible
             });
@@ -263,8 +281,31 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
             }
         }
 
+        // Auto-collapse expanded keys whenever a game/mod menu opens so buttons never obstruct menus.
+        IClickableMenu? currentMenu = Game1.activeClickableMenu;
+        if (!ReferenceEquals(currentMenu, LastActiveMenu))
+        {
+            bool openedMenu = LastActiveMenu is null && currentMenu is not null;
+            LastActiveMenu = currentMenu;
+            if (openedMenu && !IsEditMode && !IsCollapsed)
+            {
+                IsCollapsed = true;
+                ResetTransientTouchState();
+            }
+        }
+
         while (PendingTapKeys.Count > 0)
             MobileInputTool.OverrideButton(PendingTapKeys.Dequeue(), true);
+
+        while (PendingHudNotices.TryDequeue(out string? notice))
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(notice))
+                    Game1.addHUDMessage(new HUDMessage(notice, HUDMessage.newQuest_type));
+            }
+            catch { }
+        }
 
         if (ShouldShowOverlay() && !IsEditMode)
         {
@@ -348,35 +389,133 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
 
     private static void ResetLayoutToPresetDefaults()
     {
-        Config.TogglePillXRatio = 0.11f;
-        Config.TogglePillYRatio = 0.14f;
+        int vpW = Math.Max(640, Game1.uiViewport.Width);
+        int vpH = Math.Max(360, Game1.uiViewport.Height);
+        (int insetLeft, int insetTop) = GetToolbarSafeInsets();
 
-        float yCursor = 0.27f;
+        int startX = Math.Clamp(insetLeft + 14, 14, vpW - 120);
+        int startY = Math.Clamp(insetTop + 14, 14, vpH - 120);
+        Config.TogglePillXRatio = (float)startX / vpW;
+        Config.TogglePillYRatio = (float)startY / vpH;
+
+        int pillSize = (int)MathF.Round(TogglePillSizeBase * Config.GlobalScale);
+        int cursorX = startX;
+        int cursorY = startY + pillSize + 12;
+        int maxRowX = vpW - 16;
+        int rowHeight = 0;
+
         for (int i = 0; i < Buttons.Count; i++)
         {
-            Buttons[i].Spec.XRatio = 0.11f;
-            Buttons[i].Spec.YRatio = Math.Clamp(yCursor, 0.10f, 0.85f);
-            if (Buttons[i].Visible)
-                yCursor += 0.13f;
+            RuntimeKeyButton btn = Buttons[i];
+            (int btnW, int btnH) = MeasureButtonPixelSize(btn);
+            if (cursorX > startX && cursorX + btnW > maxRowX)
+            {
+                cursorX = startX;
+                cursorY += Math.Max(rowHeight, btnH) + 10;
+                rowHeight = 0;
+            }
+
+            int clampedX = Math.Clamp(cursorX, insetLeft + 8, Math.Max(insetLeft + 8, vpW - btnW - 8));
+            int clampedY = Math.Clamp(cursorY, insetTop + 8, Math.Max(insetTop + 8, vpH - btnH - 8));
+            btn.Spec.XRatio = (float)clampedX / vpW;
+            btn.Spec.YRatio = (float)clampedY / vpH;
+
+            if (btn.Visible)
+            {
+                cursorX = clampedX + btnW + 10;
+                rowHeight = Math.Max(rowHeight, btnH);
+            }
         }
 
         LastViewportW = 0;
         Game1.playSound("smallSelect");
     }
 
+    private static (int InsetLeft, int InsetTop) GetToolbarSafeInsets()
+    {
+        int insetLeft = 6;
+        int insetTop = 6;
+        try
+        {
+            bool vertical = VerticalToolbarField is not null && Game1.options is not null
+                && Convert.ToBoolean(VerticalToolbarField.GetValue(Game1.options));
+            int padX = ToolbarPaddingXField is not null
+                ? Convert.ToInt32(ToolbarPaddingXField.GetValue(null))
+                : 0;
+
+            if (Game1.onScreenMenus is not null)
+            {
+                foreach (IClickableMenu menu in Game1.onScreenMenus)
+                {
+                    if (menu is not StardewValley.Menus.Toolbar tb)
+                        continue;
+
+                    bool alignTop = ToolbarAlignTopField is not null && Convert.ToBoolean(ToolbarAlignTopField.GetValue(tb));
+                    int slotSize = ToolbarItemSlotSizeProp is not null ? Convert.ToInt32(ToolbarItemSlotSizeProp.GetValue(tb)) : 64;
+                    int tbHeight = ToolbarHeightField is not null ? Convert.ToInt32(ToolbarHeightField.GetValue(tb)) : 96;
+
+                    if (vertical)
+                        insetLeft = Math.Clamp(padX + slotSize + 12, 6, Math.Max(6, Game1.uiViewport.Width / 3));
+                    else if (alignTop)
+                        insetTop = Math.Clamp(tbHeight + 10, 6, Math.Max(6, Game1.uiViewport.Height / 3));
+                    break;
+                }
+            }
+        }
+        catch
+        {
+            // Keep minimal safe margins if toolbar reflection fails.
+        }
+        return (insetLeft, insetTop);
+    }
+
+    private static (int Width, int Height) MeasureButtonPixelSize(RuntimeKeyButton btn)
+    {
+        int baseSize = Math.Clamp((int)MathF.Round(btn.Spec.SizePx * Config.GlobalScale), 48, 150);
+        SpriteFont? font = Game1.smallFont;
+        if (font is null)
+            return (baseSize, baseSize);
+
+        string keyHint = string.Join("+", btn.Spec.Keys);
+        string rawLabel = string.IsNullOrWhiteSpace(btn.Spec.Label) ? keyHint : btn.Spec.Label;
+        string label = ResolveRenderableLabel(font, rawLabel, keyHint);
+        if (string.IsNullOrEmpty(label) || label.Length <= 2)
+            return (baseSize, baseSize);
+
+        try
+        {
+            Vector2 measured = font.MeasureString(label);
+            // Keep comfortable readable scale (~0.72 * GlobalScale) and expand width for longer Chinese/multi-char labels
+            float targetScale = Math.Clamp(0.72f * Config.GlobalScale, 0.54f, 0.92f);
+            int horizontalChrome = Math.Max(22, baseSize / 3);
+            int desiredWidth = (int)MathF.Ceiling(measured.X * targetScale) + horizontalChrome;
+            int maxWidth = Math.Clamp((int)MathF.Round(baseSize * 3.0f), baseSize, 320);
+            int width = Math.Clamp(desiredWidth, baseSize, maxWidth);
+            return (width, baseSize);
+        }
+        catch
+        {
+            return (baseSize, baseSize);
+        }
+    }
+
     private static void EnsureLayout(int viewportW, int viewportH)
     {
         if (viewportW <= 0 || viewportH <= 0)
             return;
-        if (viewportW == LastViewportW && viewportH == LastViewportH)
+        (int insetLeft, int insetTop) = GetToolbarSafeInsets();
+        if (viewportW == LastViewportW && viewportH == LastViewportH
+            && insetLeft == LastToolbarInsetLeft && insetTop == LastToolbarInsetTop)
             return;
 
         LastViewportW = viewportW;
         LastViewportH = viewportH;
+        LastToolbarInsetLeft = insetLeft;
+        LastToolbarInsetTop = insetTop;
 
         int pillSize = (int)MathF.Round(TogglePillSizeBase * Config.GlobalScale);
-        int pillX = Math.Clamp((int)(Config.TogglePillXRatio * viewportW), 6, Math.Max(6, viewportW - pillSize - 6));
-        int pillY = Math.Clamp((int)(Config.TogglePillYRatio * viewportH), 6, Math.Max(6, viewportH - pillSize - 6));
+        int pillX = Math.Clamp((int)(Config.TogglePillXRatio * viewportW), insetLeft, Math.Max(insetLeft, viewportW - pillSize - 6));
+        int pillY = Math.Clamp((int)(Config.TogglePillYRatio * viewportH), insetTop, Math.Max(insetTop, viewportH - pillSize - 6));
         TogglePillBounds = new Rectangle(pillX, pillY, pillSize, pillSize);
 
         // Clean rectangular top Edit Mode toolbar (Save / Reset / Cancel)
@@ -398,10 +537,10 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
         for (int i = 0; i < Buttons.Count; i++)
         {
             RuntimeKeyButton btn = Buttons[i];
-            int size = Math.Clamp((int)MathF.Round(btn.Spec.SizePx * Config.GlobalScale), 48, 150);
-            int x = Math.Clamp((int)(btn.Spec.XRatio * viewportW), 6, Math.Max(6, viewportW - size - 6));
-            int y = Math.Clamp((int)(btn.Spec.YRatio * viewportH), 6, Math.Max(6, viewportH - size - 6));
-            btn.Bounds = new Rectangle(x, y, size, size);
+            (int w, int h) = MeasureButtonPixelSize(btn);
+            int x = Math.Clamp((int)(btn.Spec.XRatio * viewportW), 6, Math.Max(6, viewportW - w - 6));
+            int y = Math.Clamp((int)(btn.Spec.YRatio * viewportH), 6, Math.Max(6, viewportH - h - 6));
+            btn.Bounds = new Rectangle(x, y, w, h);
         }
     }
 
@@ -457,6 +596,10 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
 
     private static bool IsTouchOwnedOrHitsOverlay(TouchLocation tl, Vector2 pos, bool allowNewTouches)
     {
+        // Consume all screen touches in Edit Mode so dragging/tapping empty space never moves the farmer or swings tools.
+        if (IsEditMode)
+            return true;
+
         if (tl.Id == ToggleTouchId || tl.Id == EditBarTouchId)
             return true;
 
@@ -547,8 +690,13 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
                 case TouchLocationState.Invalid:
                     if (!IsEditMode && !ToggleLongPressTriggered)
                     {
-                        IsCollapsed = !IsCollapsed;
-                        Game1.playSound("smallSelect");
+                        int nowTick = Game1.ticks;
+                        if (nowTick - LastTogglePressTick > TapDebounceTicks)
+                        {
+                            LastTogglePressTick = nowTick;
+                            IsCollapsed = !IsCollapsed;
+                            Game1.playSound("smallSelect");
+                        }
                     }
                     ToggleTouchId = -1;
                     DraggingTogglePill = false;
@@ -609,7 +757,7 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
             return true;
         }
 
-        return false;
+        return IsEditMode;
     }
 
     private static void MoveLayoutGroup(Vector2 desiredPillPosition, int viewportWidth, int viewportHeight)
@@ -656,9 +804,23 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
 
     private static void TriggerButtonPress(RuntimeKeyButton btn)
     {
+        if (btn.IsSmapiCommand)
+        {
+            int nowTick = Game1.ticks;
+            if (LastButtonPressTicks.TryGetValue(btn.Spec.Id, out int lastTick) && nowTick - lastTick <= TapDebounceTicks)
+                return;
+            LastButtonPressTicks[btn.Spec.Id] = nowTick;
+            OpenSmapiCommandPrompt();
+            return;
+        }
+
         switch (btn.Spec.Mode)
         {
             case ScreenKeyButtonMode.Tap:
+                int nowTick = Game1.ticks;
+                if (LastButtonPressTicks.TryGetValue(btn.Spec.Id, out int lastTick) && nowTick - lastTick <= TapDebounceTicks)
+                    return;
+                LastButtonPressTicks[btn.Spec.Id] = nowTick;
                 for (int i = 0; i < btn.ParsedKeys.Length; i++)
                     PendingTapKeys.Enqueue(btn.ParsedKeys[i]);
                 break;
@@ -670,6 +832,61 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
 
             case ScreenKeyButtonMode.Hold:
                 break;
+        }
+    }
+
+    private static void OpenSmapiCommandPrompt()
+    {
+        if (CommandPromptOpen)
+            return;
+
+        try
+        {
+            Type? kbType = Type.GetType("Microsoft.Xna.Framework.Input.KeyboardInput, MonoGame.Framework")
+                ?? AccessTools.TypeByName("Microsoft.Xna.Framework.Input.KeyboardInput");
+            MethodInfo? showMethod = kbType?.GetMethod(
+                "Show",
+                BindingFlags.Static | BindingFlags.Public,
+                binder: null,
+                types: [typeof(string), typeof(string), typeof(string), typeof(bool)],
+                modifiers: null);
+            if (showMethod is null)
+            {
+                Monitor.Log("[ScreenKeyOverlay] KeyboardInput.Show is unavailable on this runtime.", LogLevel.Warn);
+                return;
+            }
+
+            if (showMethod.Invoke(null, ["SMAPI 调试命令", "输入命令（如 help / world_settime 0900 / patch summary）", LastConsoleCommand, false]) is not Task<string?> task)
+                return;
+
+            CommandPromptOpen = true;
+            _ = task.ContinueWith(t =>
+            {
+                CommandPromptOpen = false;
+                if (t.IsCanceled || t.IsFaulted)
+                    return;
+
+                string? raw = t.Result?.Trim();
+                if (string.IsNullOrWhiteSpace(raw))
+                    return;
+
+                LastConsoleCommand = raw;
+                try
+                {
+                    MobileCommandTool.SendCommand(raw);
+                    Monitor.Log($"[ScreenKeyOverlay] Dispatched SMAPI command: {raw}", LogLevel.Info);
+                    PendingHudNotices.Enqueue($"已发送命令：{raw}");
+                }
+                catch (Exception ex)
+                {
+                    Monitor.Log($"[ScreenKeyOverlay] Failed dispatching SMAPI command '{raw}': {ex.Message}", LogLevel.Warn);
+                }
+            }, TaskScheduler.Default);
+        }
+        catch (Exception ex)
+        {
+            CommandPromptOpen = false;
+            Monitor.Log($"[ScreenKeyOverlay] Failed opening SMAPI command prompt: {ex.Message}", LogLevel.Warn);
         }
     }
 
@@ -705,7 +922,7 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
                 ? new Color(255, 224, 136)
                 : (togglePressed
                     ? PressedTint * Math.Max(baseAlpha, 0.95f)
-                    : (IsCollapsed ? new Color(228, 218, 204) * (baseAlpha * 0.90f) : Color.White * baseAlpha));
+                    : (IsCollapsed ? new Color(228, 218, 204) * (baseAlpha * 0.68f) : Color.White * baseAlpha));
 
             Rectangle toggleInner = DrawTitlePlaqueButton(sb, plaqueTex, toggleRect, toggleTint, drawHighlightOutline: IsEditMode);
             DrawMiniKeyboardGlyph(sb, pixel, toggleInner, WarmWoodInk * (IsCollapsed ? 0.78f : 0.96f));
@@ -739,7 +956,7 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
 
                     Rectangle btnInner = DrawTitlePlaqueButton(sb, plaqueTex, drawRect, tint, drawHighlightOutline: IsEditMode);
 
-                    string keyHint = string.Join("+", btn.Spec.Keys);
+                    string keyHint = btn.IsSmapiCommand ? "CMD" : string.Join("+", btn.Spec.Keys);
                     string rawLabel = string.IsNullOrWhiteSpace(btn.Spec.Label) ? keyHint : btn.Spec.Label;
                     string label = ResolveRenderableLabel(font, rawLabel, keyHint);
                     string? subBadge = !string.Equals(label, keyHint, StringComparison.OrdinalIgnoreCase) && keyHint.Length <= 5
