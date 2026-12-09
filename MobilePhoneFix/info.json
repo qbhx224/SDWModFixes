@@ -1,0 +1,22 @@
+{
+  "name": "手机模组适配",
+  "version": "1.0.0",
+  "targetModId": "aedenthorn.MobilePhone",
+  "description": "将手机图标停靠在任务按钮左侧，固定手机界面尺寸，并修正地图缩放后的点击和拖动。",
+  "hotReload": false,
+  "configEditor": "schema",
+  "settings": [
+    {
+      "key": "DockNextToQuestButton",
+      "type": "bool",
+      "title": "将手机图标固定在任务按钮左侧",
+      "default": true
+    },
+    {
+      "key": "KeepFixedPhoneSize",
+      "type": "bool",
+      "title": "地图缩放时保持展开的手机尺寸",
+      "default": true
+    }
+  ]
+}

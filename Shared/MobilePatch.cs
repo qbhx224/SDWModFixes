@@ -6,11 +6,11 @@ namespace SDWModFixes.Shared;
 
 internal sealed class MobilePatch(Harmony harmony, IMonitor monitor, Type patchType)
 {
-    public bool Apply(MethodBase? target, string? prefix = null, string? postfix = null, string? finalizer = null)
+    public bool Apply(MethodBase? target, string? prefix = null, string? postfix = null, string? finalizer = null, string? transpiler = null)
     {
         if (target is null)
         {
-            monitor.Log($"[{patchType.Name}] Missing patch target for {prefix ?? postfix ?? finalizer}.", LogLevel.Debug);
+            monitor.Log($"[{patchType.Name}] Missing patch target for {prefix ?? postfix ?? finalizer ?? transpiler}.", LogLevel.Debug);
             return false;
         }
 
@@ -26,6 +26,7 @@ internal sealed class MobilePatch(Harmony harmony, IMonitor monitor, Type patchT
             harmony.Patch(target,
                 prefix: prefix is null ? null : new HarmonyMethod(patchType, prefix),
                 postfix: postfix is null ? null : new HarmonyMethod(patchType, postfix),
+                transpiler: transpiler is null ? null : new HarmonyMethod(patchType, transpiler),
                 finalizer: finalizer is null ? null : new HarmonyMethod(patchType, finalizer));
             return true;
         }

@@ -9,6 +9,7 @@ using StardewModdingAPI;
 using StardewModdingAPI.Mobile;
 using StardewValley;
 using StardewValley.Menus;
+using StardewValley.Network;
 using StardewValley.Objects;
 using StardewValley.TerrainFeatures;
 
@@ -43,6 +44,7 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
     private sealed class QuickSaveSnapshot
     {
         public int SchemaVersion { get; set; } = 2;
+        public string? PayloadGeneration { get; set; }
         public string SaveFolderName { get; set; } = string.Empty;
         public string LocationName { get; set; } = "FarmHouse";
         public string LocationDisplayName { get; set; } = "FarmHouse";
@@ -102,6 +104,7 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
     private static readonly List<(GameLocation Location, LargeTerrainFeature Feature)> StashedLargeTerrainFeatures = [];
     private static readonly List<(GameLocation Location, ResourceClump Clump)> StashedResourceClumps = [];
     private static readonly List<(GameLocation Location, Furniture Item)> StashedFurniture = [];
+    private static readonly List<(string Key, LocationWeather Weather)> StashedLocationWeather = [];
 
     private static WeakReference<OptionsPage>? ActiveOptionsPage;
     private static readonly MethodInfo? OptionsPageCloseMethod = AccessTools.Method(typeof(OptionsPage), "OnTapCloseButton");
@@ -252,7 +255,12 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
 
                         // Move freshly serialized mid-day files into our isolated QuickSave slot,
                         // then immediately restore the untouched morning save back to Saves/<Folder>/.
-                        FinalizeIsolatedQuickSave(snap);
+                        PublishQuickSave(snap);
+                        if (!TryRestoreMorningHold(ref ActiveMorningHoldFolder))
+                        {
+                            ShowToast(ToastKind.Error, "即时存档失败", "未能恢复清晨主存档，请查看日志", 3.5);
+                            return true;
+                        }
 
                         string timeText = FormatGameTime(snap.TimeOfDay);
                         ShowToast(ToastKind.Success, "即时存档完成", $"{timeText} · {snap.LocationDisplayName}", 2.8);
@@ -265,11 +273,10 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
                 Monitor.Log($"[SmartSaveBackup] Incremental save failed: {ex}", LogLevel.Error);
                 try { ActiveSaveEnumerator?.Dispose(); } catch { }
                 ActiveSaveEnumerator = null;
-                ActiveSaveSnapshot = null;
                 FinishSavingEventIfNeeded();
-                RestoreMorningHoldIfPresent(ActiveMorningHoldFolder);
-                ActiveMorningHoldFolder = null;
-                ShowToast(ToastKind.Error, "即时存档失败", "主存档已保持原样，请查看日志", 3.5);
+                ActiveSaveSnapshot = null;
+                bool restored = TryRestoreMorningHold(ref ActiveMorningHoldFolder);
+                ShowToast(ToastKind.Error, "即时存档失败", restored ? "主存档已恢复，请查看日志" : "未能恢复清晨主存档，请查看日志", 3.5);
             }
 
             return true;
@@ -297,10 +304,11 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
 
             // If this load came from explicit "读取即时存档", restore untouched morning save files on disk
             // and schedule mid-day state application (time, position, stamina, health).
-            if (!string.IsNullOrWhiteSpace(PendingMorningRestoreFolder))
+            if (!TryRestoreMorningHold(ref PendingMorningRestoreFolder))
             {
-                RestoreMorningHoldIfPresent(PendingMorningRestoreFolder);
-                PendingMorningRestoreFolder = null;
+                PendingExplicitLoadSnapshot = null;
+                ShowToast(ToastKind.Error, "读取即时存档失败", "未能恢复清晨主存档，请查看日志", 3.5);
+                return false;
             }
 
             if (PendingExplicitLoadSnapshot is not null && !WaitingForWorldReload)
@@ -444,7 +452,8 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
 
     public static void TriggerQuickSaveCore()
     {
-        if (ActiveSaveEnumerator is not null || SaveGame.saveInProgress)
+        if (ActiveSaveSnapshot is not null || ActiveSaveEnumerator is not null
+            || SaveGame.saveInProgress || PendingExplicitLoadSnapshot is not null)
         {
             ShowToast(ToastKind.Saving, "正在即时存档", "请稍候片刻…", 2.0);
             return;
@@ -472,7 +481,9 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
         try
         {
             // Step 1: Preserve the untouched morning save BEFORE SaveGame.Save touches Saves/<Folder>/.
-            if (!PreserveMorningSaveToHold(folderName))
+            if (!TryRestoreMorningHold(ref ActiveMorningHoldFolder)
+                || !TryRestoreMorningHold(ref PendingMorningRestoreFolder)
+                || !PreserveMorningSaveToHold(folderName))
             {
                 ShowToast(ToastKind.Error, "即时存档已取消", "未能安全保留清晨主存档", 3.0);
                 return;
@@ -519,11 +530,10 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
         {
             Monitor.Log($"[SmartSaveBackup] Failed to start QuickSave: {ex}", LogLevel.Error);
             ActiveSaveEnumerator = null;
-            ActiveSaveSnapshot = null;
             FinishSavingEventIfNeeded();
-            RestoreMorningHoldIfPresent(ActiveMorningHoldFolder);
-            ActiveMorningHoldFolder = null;
-            ShowToast(ToastKind.Error, "即时存档失败", "主存档未受影响，请查看日志", 3.2);
+            ActiveSaveSnapshot = null;
+            bool restored = TryRestoreMorningHold(ref ActiveMorningHoldFolder);
+            ShowToast(ToastKind.Error, "即时存档失败", restored ? "请查看日志" : "未能恢复清晨主存档，请查看日志", 3.2);
         }
     }
 
@@ -538,7 +548,8 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
             return;
         }
 
-        if (!Context.IsMainPlayer || SaveGame.saveInProgress || ActiveSaveEnumerator is not null)
+        if (!Context.IsMainPlayer || SaveGame.saveInProgress || ActiveSaveSnapshot is not null
+            || ActiveSaveEnumerator is not null || PendingExplicitLoadSnapshot is not null)
         {
             ShowToast(ToastKind.Error, "当前无法读取", "请等待当前操作完成后再试", 2.5);
             return;
@@ -548,17 +559,18 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
         {
             // Preserve untouched morning save, swap isolated QuickSave XML into Saves/<Folder>/ temporarily,
             // load it, and immediately restore the untouched morning save once WorldReady fires.
-            if (!PreserveMorningSaveToHold(folderName))
+            if (!TryRestoreMorningHold(ref ActiveMorningHoldFolder)
+                || !TryRestoreMorningHold(ref PendingMorningRestoreFolder)
+                || !PreserveMorningSaveToHold(folderName))
             {
                 ShowToast(ToastKind.Error, "读取失败", "未能安全保留清晨主存档", 3.0);
                 return;
             }
 
-            string qsDir = GetQuickSaveDir(folderName);
-            string savesSlotDir = Path.Combine(Constants.SavesPath, folderName);
-            CopySaveFiles(qsDir, savesSlotDir, folderName, includeOld: false);
-
             PendingMorningRestoreFolder = folderName;
+            string savesSlotDir = Path.Combine(Constants.SavesPath, folderName);
+            ReplaceSaveFiles(GetQuickSavePayloadDir(snap), savesSlotDir, folderName, includeOld: false, preserveOtherFiles: true);
+
             PendingExplicitLoadSnapshot = snap;
             WaitingForWorldReload = true;
             IsSilentQuickLoading = true;
@@ -593,9 +605,8 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
             PendingExplicitLoadSnapshot = null;
             WaitingForWorldReload = false;
             IsSilentQuickLoading = false;
-            RestoreMorningHoldIfPresent(folderName);
-            PendingMorningRestoreFolder = null;
-            ShowToast(ToastKind.Error, "读取即时存档失败", "主存档未受影响，请查看日志", 3.2);
+            bool restored = TryRestoreMorningHold(ref PendingMorningRestoreFolder);
+            ShowToast(ToastKind.Error, "读取即时存档失败", restored ? "请查看日志" : "未能恢复清晨主存档，请查看日志", 3.2);
         }
     }
 
@@ -819,72 +830,115 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
     private static string GetMorningHoldDir(string saveFolderName)
         => Path.Combine(GetBaseDataDir(), "morning_hold", saveFolderName);
 
+    private static string GetQuickSavePayloadDir(QuickSaveSnapshot snapshot)
+    {
+        string slotDir = GetQuickSaveDir(snapshot.SaveFolderName);
+        if (snapshot.PayloadGeneration is null)
+            return slotDir;
+        if (!Guid.TryParseExact(snapshot.PayloadGeneration, "N", out Guid generation))
+            throw new InvalidDataException("Invalid QuickSave payload generation.");
+        return Path.Combine(slotDir, $"payload-{generation:N}");
+    }
+
     private static bool PreserveMorningSaveToHold(string saveFolderName)
     {
+        string holdDir = GetMorningHoldDir(saveFolderName);
+        string stage = Path.Combine(Path.GetDirectoryName(holdDir)!, $".stage-{Guid.NewGuid():N}");
         try
         {
-            string savesSlotDir = Path.Combine(Constants.SavesPath, saveFolderName);
-            string holdDir = GetMorningHoldDir(saveFolderName);
-            if (!Directory.Exists(savesSlotDir))
+            if (Directory.Exists(holdDir) && !RestoreMorningHold(saveFolderName))
                 return false;
 
-            // If a morning_hold already exists (shouldn't happen normally), do not overwrite it with a dirty state.
-            if (File.Exists(Path.Combine(holdDir, saveFolderName)))
-                return true;
-
-            Directory.CreateDirectory(holdDir);
-            CopySaveFiles(savesSlotDir, holdDir, saveFolderName, includeOld: true);
-            return File.Exists(Path.Combine(holdDir, saveFolderName));
+            string savesSlotDir = Path.Combine(Constants.SavesPath, saveFolderName);
+            CopySaveFiles(savesSlotDir, stage, saveFolderName, includeOld: true);
+            Directory.Move(stage, holdDir);
+            return true;
         }
         catch (Exception ex)
         {
             Monitor.Log($"[SmartSaveBackup] Failed preserving morning save: {ex.Message}", LogLevel.Error);
             return false;
         }
+        finally
+        {
+            TryDeleteDirectory(stage);
+        }
     }
 
-    private static void FinalizeIsolatedQuickSave(QuickSaveSnapshot snap)
+    private static void PublishQuickSave(QuickSaveSnapshot snapshot)
     {
-        string folderName = snap.SaveFolderName;
-        string savesSlotDir = Path.Combine(Constants.SavesPath, folderName);
-        string qsDir = GetQuickSaveDir(folderName);
-
+        string folderName = snapshot.SaveFolderName;
+        string slotDir = GetQuickSaveDir(folderName);
+        snapshot.PayloadGeneration = Guid.NewGuid().ToString("N");
+        string payloadDir = GetQuickSavePayloadDir(snapshot);
+        string tempSnapshot = Path.Combine(slotDir, $".snapshot-{snapshot.PayloadGeneration}.tmp");
         try
         {
-            Directory.CreateDirectory(qsDir);
-            CopySaveFiles(savesSlotDir, qsDir, folderName, includeOld: false);
+            CopySaveFiles(Path.Combine(Constants.SavesPath, folderName), payloadDir, folderName, includeOld: false);
+            using (var file = new FileStream(tempSnapshot, FileMode.CreateNew, FileAccess.Write))
+            {
+                JsonSerializer.Serialize(file, snapshot, JsonOptions);
+                file.Flush(flushToDisk: true);
+            }
 
-            string snapPath = Path.Combine(qsDir, "snapshot.json");
-            string tmp = snapPath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(snap, JsonOptions));
-            File.Move(tmp, snapPath, overwrite: true);
+            File.Move(tempSnapshot, Path.Combine(slotDir, "snapshot.json"), overwrite: true);
+        }
+        catch
+        {
+            TryDeleteDirectory(payloadDir);
+            throw;
         }
         finally
         {
-            RestoreMorningHoldIfPresent(folderName);
-            ActiveMorningHoldFolder = null;
+            try { File.Delete(tempSnapshot); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Monitor.Log($"[SmartSaveBackup] Could not clean up '{tempSnapshot}': {ex.Message}", LogLevel.Warn);
+            }
         }
-    }
-
-    private static void RestoreMorningHoldIfPresent(string? saveFolderName)
-    {
-        if (string.IsNullOrWhiteSpace(saveFolderName))
-            return;
 
         try
         {
-            string holdDir = GetMorningHoldDir(saveFolderName);
-            if (!Directory.Exists(holdDir))
-                return;
+            foreach (string directory in Directory.EnumerateDirectories(slotDir, "payload-*"))
+            {
+                if (directory != payloadDir)
+                    TryDeleteDirectory(directory);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Monitor.Log($"[SmartSaveBackup] Could not clean up older QuickSave payloads: {ex.Message}", LogLevel.Warn);
+        }
+    }
 
+    private static bool TryRestoreMorningHold(ref string? saveFolderName)
+    {
+        if (saveFolderName is null)
+            return true;
+        if (!RestoreMorningHold(saveFolderName))
+            return false;
+
+        saveFolderName = null;
+        return true;
+    }
+
+    private static bool RestoreMorningHold(string saveFolderName)
+    {
+        string holdDir = GetMorningHoldDir(saveFolderName);
+        try
+        {
             string savesSlotDir = Path.Combine(Constants.SavesPath, saveFolderName);
-            Directory.CreateDirectory(savesSlotDir);
-            CopySaveFiles(holdDir, savesSlotDir, saveFolderName, includeOld: true);
-            Directory.Delete(holdDir, recursive: true);
+            ReplaceSaveFiles(holdDir, savesSlotDir, saveFolderName, includeOld: true, preserveOtherFiles: true);
+
+            string completed = Path.Combine(Path.GetDirectoryName(holdDir)!, $".completed-{Guid.NewGuid():N}");
+            Directory.Move(holdDir, completed);
+            TryDeleteDirectory(completed);
+            return true;
         }
         catch (Exception ex)
         {
-            Monitor.Log($"[SmartSaveBackup] Failed restoring preserved morning save '{saveFolderName}': {ex.Message}", LogLevel.Warn);
+            Monitor.Log($"[SmartSaveBackup] Failed restoring preserved morning save '{saveFolderName}': {ex.Message}", LogLevel.Error);
+            return false;
         }
     }
 
@@ -896,14 +950,17 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
             if (!Directory.Exists(holdRoot))
                 return;
 
-            foreach (string dir in Directory.GetDirectories(holdRoot))
+            foreach (string directory in Directory.GetDirectories(holdRoot))
             {
-                string folderName = Path.GetFileName(dir);
-                if (!string.IsNullOrWhiteSpace(folderName))
+                string folderName = Path.GetFileName(directory);
+                if (folderName.StartsWith(".stage-", StringComparison.Ordinal) || folderName.StartsWith(".completed-", StringComparison.Ordinal))
                 {
-                    Monitor.Log($"[SmartSaveBackup] Recovering interrupted morning save hold for '{folderName}'.", LogLevel.Warn);
-                    RestoreMorningHoldIfPresent(folderName);
+                    TryDeleteDirectory(directory);
+                    continue;
                 }
+
+                Monitor.Log($"[SmartSaveBackup] Recovering interrupted morning save hold for '{folderName}'.", LogLevel.Warn);
+                RestoreMorningHold(folderName);
             }
         }
         catch (Exception ex)
@@ -912,23 +969,110 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
         }
     }
 
-    private static void CopySaveFiles(string srcDir, string dstDir, string saveFolderName, bool includeOld)
+    private static void ValidateSaveFiles(string directory, string folderName)
     {
-        Directory.CreateDirectory(dstDir);
-        string[] names = includeOld
-            ? [saveFolderName, "SaveGameInfo", saveFolderName + "_old", "SaveGameInfo_old"]
-            : [saveFolderName, "SaveGameInfo"];
-
-        for (int i = 0; i < names.Length; i++)
+        foreach (string name in new[] { folderName, "SaveGameInfo" })
         {
-            string src = Path.Combine(srcDir, names[i]);
-            if (File.Exists(src))
+            var file = new FileInfo(Path.Combine(directory, name));
+            if (!file.Exists || file.Length == 0)
+                throw new InvalidDataException($"Missing or empty save file '{file.FullName}'.");
+        }
+    }
+
+    private static void CopySaveFiles(string source, string destination, string folderName, bool includeOld)
+    {
+        ValidateSaveFiles(source, folderName);
+        Directory.CreateDirectory(destination);
+        string[] names = includeOld ? [folderName, "SaveGameInfo", folderName + "_old", "SaveGameInfo_old"] : [folderName, "SaveGameInfo"];
+
+        foreach (string name in names)
+        {
+            string sourceFile = Path.Combine(source, name);
+            string targetFile = Path.Combine(destination, name);
+            if (name.EndsWith("_old", StringComparison.Ordinal) && !File.Exists(sourceFile))
             {
-                string dst = Path.Combine(dstDir, names[i]);
-                string tmp = dst + ".tmp";
-                File.Copy(src, tmp, overwrite: true);
-                File.Move(tmp, dst, overwrite: true);
+                File.Delete(targetFile);
+                continue;
             }
+
+            using var input = File.OpenRead(sourceFile);
+            using var output = new FileStream(targetFile, FileMode.Create, FileAccess.Write);
+            input.CopyTo(output);
+            output.Flush(flushToDisk: true);
+        }
+    }
+
+    private static void ReplaceSaveFiles(string source, string liveSlot, string folderName, bool includeOld, bool preserveOtherFiles)
+    {
+        ValidateSaveFiles(source, folderName);
+        string workDir = Path.Combine(Path.GetDirectoryName(liveSlot)!, ".smart-save-restore", folderName);
+        string backup = Path.Combine(workDir, "previous");
+        string stage = Path.Combine(workDir, "staged");
+
+        // Recover the previous slot before constructing a new replacement after an interruption.
+        if (Directory.Exists(backup) && !Directory.Exists(liveSlot))
+            Directory.Move(backup, liveSlot);
+        if (Directory.Exists(workDir))
+            Directory.Delete(workDir, recursive: true);
+
+        try
+        {
+            if (preserveOtherFiles && Directory.Exists(liveSlot))
+            {
+                string[] replacedNames = includeOld
+                    ? [folderName, "SaveGameInfo", folderName + "_old", "SaveGameInfo_old"]
+                    : [folderName, "SaveGameInfo"];
+                CopyDirectory(liveSlot, stage, replacedNames);
+            }
+            CopySaveFiles(source, stage, folderName, includeOld);
+
+            bool hadLiveSlot = Directory.Exists(liveSlot);
+            if (hadLiveSlot)
+                Directory.Move(liveSlot, backup);
+
+            try
+            {
+                Directory.Move(stage, liveSlot);
+            }
+            catch
+            {
+                if (hadLiveSlot)
+                    Directory.Move(backup, liveSlot);
+                throw;
+            }
+
+            TryDeleteDirectory(backup);
+        }
+        finally
+        {
+            TryDeleteDirectory(stage);
+        }
+    }
+
+    private static void CopyDirectory(string source, string destination, string[]? excludedNames = null)
+    {
+        Directory.CreateDirectory(destination);
+        foreach (string file in Directory.EnumerateFiles(source))
+        {
+            string name = Path.GetFileName(file);
+            if (excludedNames?.Contains(name, StringComparer.Ordinal) != true)
+                File.Copy(file, Path.Combine(destination, name));
+        }
+
+        foreach (string child in Directory.EnumerateDirectories(source))
+            CopyDirectory(child, Path.Combine(destination, Path.GetFileName(child)));
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+                Directory.Delete(path, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Monitor.Log($"[SmartSaveBackup] Could not clean up '{path}': {ex.Message}", LogLevel.Warn);
         }
     }
 
@@ -942,14 +1086,14 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
         {
             string qsDir = GetQuickSaveDir(saveFolderName);
             string snapPath = Path.Combine(qsDir, "snapshot.json");
-            string saveXmlPath = Path.Combine(qsDir, saveFolderName);
-            if (!File.Exists(snapPath) || !File.Exists(saveXmlPath))
+            if (!File.Exists(snapPath))
                 return false;
 
             QuickSaveSnapshot? loaded = JsonSerializer.Deserialize<QuickSaveSnapshot>(File.ReadAllText(snapPath), JsonOptions);
-            if (loaded is null)
+            if (loaded is null || !string.Equals(loaded.SaveFolderName, saveFolderName, StringComparison.Ordinal))
                 return false;
 
+            ValidateSaveFiles(GetQuickSavePayloadDir(loaded), saveFolderName);
             if (Context.IsWorldReady
                 && (loaded.Year != Game1.year
                     || loaded.DayOfMonth != Game1.dayOfMonth
@@ -1009,7 +1153,7 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
                 return;
 
             string dstDir = Path.Combine(GetBaseDataDir(), "rolling", saveFolderName);
-            CopySaveFiles(srcDir, dstDir, saveFolderName, includeOld: false);
+            ReplaceSaveFiles(srcDir, dstDir, saveFolderName, includeOld: false, preserveOtherFiles: false);
         }
         catch
         {
@@ -1057,6 +1201,9 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
         if (type.Assembly == typeof(Game1).Assembly)
             return true;
 
+        if (!type.IsPublic && !type.IsNestedPublic)
+            return false;
+
         return type.GetCustomAttribute<XmlTypeAttribute>(inherit: false) is not null;
     }
 
@@ -1068,6 +1215,7 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
         StashedLargeTerrainFeatures.Clear();
         StashedResourceClumps.Clear();
         StashedFurniture.Clear();
+        StashedLocationWeather.Clear();
 
         try
         {
@@ -1149,14 +1297,36 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
                 return true;
             });
 
+            var locationWeather = Game1.netWorldState?.Value?.LocationWeather;
+            if (locationWeather is not null)
+            {
+                List<string>? removeWeatherKeys = null;
+                foreach (string key in locationWeather.Keys)
+                {
+                    if (locationWeather.TryGetValue(key, out LocationWeather? weather)
+                        && weather is not null
+                        && !IsXmlSerializableEntityType(weather.GetType()))
+                    {
+                        StashedLocationWeather.Add((key, weather));
+                        (removeWeatherKeys ??= []).Add(key);
+                    }
+                }
+                if (removeWeatherKeys is not null)
+                {
+                    for (int i = 0; i < removeWeatherKeys.Count; i++)
+                        locationWeather.Remove(removeWeatherKeys[i]);
+                }
+            }
+
             int total = StashedObjects.Count + StashedTerrainFeatures.Count + StashedLargeTerrainFeatures.Count
-                + StashedResourceClumps.Count + StashedFurniture.Count + StashedCharacters.Count;
+                + StashedResourceClumps.Count + StashedFurniture.Count + StashedCharacters.Count
+                + StashedLocationWeather.Count;
             if (total > 0)
             {
                 Monitor.Log(
                     $"[SmartSaveBackup] Temporarily stashed {total} transient mod entities " +
                     $"(obj={StashedObjects.Count}, terrain={StashedTerrainFeatures.Count}, large={StashedLargeTerrainFeatures.Count}, " +
-                    $"clump={StashedResourceClumps.Count}, furn={StashedFurniture.Count}, npc={StashedCharacters.Count}) during QuickSave."
+                    $"clump={StashedResourceClumps.Count}, furn={StashedFurniture.Count}, npc={StashedCharacters.Count}, weather={StashedLocationWeather.Count}) during QuickSave."
                 );
             }
         }
@@ -1173,7 +1343,8 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
             && StashedLargeTerrainFeatures.Count == 0
             && StashedResourceClumps.Count == 0
             && StashedFurniture.Count == 0
-            && StashedCharacters.Count == 0)
+            && StashedCharacters.Count == 0
+            && StashedLocationWeather.Count == 0)
             return;
 
         try
@@ -1219,6 +1390,17 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
                 if (!loc.characters.Contains(npc))
                     loc.characters.Add(npc);
             }
+
+            var locationWeather = Game1.netWorldState?.Value?.LocationWeather;
+            if (locationWeather is not null)
+            {
+                for (int i = 0; i < StashedLocationWeather.Count; i++)
+                {
+                    (string key, LocationWeather weather) = StashedLocationWeather[i];
+                    if (!locationWeather.ContainsKey(key))
+                        locationWeather[key] = weather;
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -1232,6 +1414,7 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
             StashedResourceClumps.Clear();
             StashedFurniture.Clear();
             StashedCharacters.Clear();
+            StashedLocationWeather.Clear();
         }
     }
 

@@ -69,6 +69,8 @@ public sealed class CjbItemSpawnerFix : IMobileFixPlugin
         }
 
         patch.Apply(AccessTools.DeclaredMethod(menuType, "InitializeComponents", Type.EmptyTypes), postfix: nameof(Postfix_InitializeComponents));
+        patch.Apply(AccessTools.DeclaredMethod(menuType, nameof(IClickableMenu.receiveLeftClick), [typeof(int), typeof(int), typeof(bool)]),
+            prefix: nameof(Prefix_ReceiveLeftClick));
         patch.Apply(AccessTools.DeclaredMethod(menuType, nameof(IClickableMenu.draw), [typeof(SpriteBatch)]), postfix: nameof(Postfix_Draw));
         patch.Apply(AccessTools.DeclaredMethod(menuType, "SelectSearchBox", [typeof(bool)]), postfix: nameof(Postfix_SelectSearchBox));
         patch.Apply(AccessTools.DeclaredMethod(menuType, "DeselectSearchBox", [typeof(bool)]), postfix: nameof(Postfix_DeselectSearchBox));
@@ -100,6 +102,7 @@ public sealed class CjbItemSpawnerFix : IMobileFixPlugin
 
     private static void Postfix_InitializeComponents(ItemGrabMenu __instance)
     {
+        EnsureTrashCan(__instance);
         if (__instance.ItemsToGrabMenu is not { } items)
             return;
 
@@ -111,6 +114,16 @@ public sealed class CjbItemSpawnerFix : IMobileFixPlugin
 
         PositionArrow(UpArrow?.GetValue(__instance) as ClickableTextureComponent, trashCenterX, fallbackX, centerY - 60);
         PositionArrow(DownArrow?.GetValue(__instance) as ClickableTextureComponent, trashCenterX, fallbackX, centerY + 60);
+    }
+
+    private static void Prefix_ReceiveLeftClick(ItemGrabMenu __instance) => EnsureTrashCan(__instance);
+
+    private static void EnsureTrashCan(ItemGrabMenu menu)
+    {
+        // Keep base.trashCan non-null with empty bounds so CJB's PC-only TrashHeldItem() is never triggered on Android
+        // (Android's native InventoryMenu.trashCan already handles dragging/tapping items into the trash can cleanly,
+        // and avoids MenuWithInventoryCompat.heldItem type confusion on ItemGrabMenu subclasses).
+        menu.trashCan ??= new ClickableTextureComponent(Rectangle.Empty, Game1.mouseCursors, Rectangle.Empty, 1f);
     }
 
     private static void PositionArrow(ClickableTextureComponent? arrow, int? trashCenterX, int fallbackX, int centerY)

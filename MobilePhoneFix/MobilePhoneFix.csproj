@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Mobile Phone 安卓界面与触控适配</Description>
+    <AssemblyName>MobilePhoneFix</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="xTile">
+      <HintPath>..\..\SMAPI-Android\src\DependenciesDll\xTile.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Compile Include="..\Shared\MobilePatch.cs" />
+    <None Update="info.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

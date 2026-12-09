@@ -1,6 +1,6 @@
 {
   "name": "智能存档",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "白天探索、下矿都能随时存档，不会覆盖当天早上 6 点的主存档；就算闪退重进，也能稳稳回到早上或手动读回快存。",
   "hotReload": true,
   "configEditor": "schema",

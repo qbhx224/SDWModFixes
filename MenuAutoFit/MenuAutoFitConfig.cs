@@ -6,6 +6,8 @@ namespace SDWModFixes;
 /// <summary>User-editable configuration loaded from <c>ModFixes/MenuAutoFit/config.json</c>.</summary>
 public sealed class MenuAutoFitConfig
 {
+    internal const string CjbItemMenuType = "CJBItemSpawner.Framework.ItemMenu";
+
     public bool Enabled { get; set; } = true;
     public int MarginPx { get; set; } = 12;
     public float MinScale { get; set; } = 0.45f;
@@ -14,7 +16,7 @@ public sealed class MenuAutoFitConfig
     public bool ExpandBackdropRects { get; set; } = true;
     public bool RespectDisplayCutout { get; set; } = true;
     public List<string> ExcludedAssemblies { get; set; } = ["StardewValley", "Stardew Valley", "VirtualKeyboard"];
-    public List<string> ExcludedMenuTypes { get; set; } = ["SpaceCore.Interface.NewSkillsPage"];
+    public List<string> ExcludedMenuTypes { get; set; } = ["SpaceCore.Interface.NewSkillsPage", CjbItemMenuType];
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {

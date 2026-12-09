@@ -81,6 +81,8 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
     private static WeakReference<IClickableMenu>? LastPresentedMenu;
     private static AutoFitLayout LastPresentedLayout;
 
+    private static volatile bool _pendingReset;
+
     [ThreadStatic]
     private static ActiveScope? CurrentScope;
 
@@ -102,11 +104,9 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
 
     private static void OnLifecycleChanged(AndroidLifecycleEvent evt)
     {
-        if (evt is AndroidLifecycleEvent.AppPause or AndroidLifecycleEvent.WindowDeactivated)
-        {
-            CurrentScope = null;
-            LastPresentedMenu = null;
-        }
+        if (evt is AndroidLifecycleEvent.AppPause or AndroidLifecycleEvent.AppResume
+            or AndroidLifecycleEvent.WindowDeactivated or AndroidLifecycleEvent.WindowActivated)
+            _pendingReset = true;
     }
 
     private static void ApplyCorePatches(IMobileFixRegistry registry)
@@ -196,6 +196,7 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
 
         string asmName = type.Assembly.GetName().Name ?? string.Empty;
         if (type.Assembly == typeof(IClickableMenu).Assembly
+            || type.FullName == MenuAutoFitConfig.CjbItemMenuType
             || Config.ExcludedAssemblies.Contains(asmName, StringComparer.OrdinalIgnoreCase)
             || Config.ExcludedMenuTypes.Contains(type.FullName ?? type.Name, StringComparer.OrdinalIgnoreCase))
         {
@@ -211,6 +212,14 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
 
     private static void DiscoverActiveMenus()
     {
+        if (_pendingReset)
+        {
+            _pendingReset = false;
+            CurrentScope = null;
+            LastPresentedMenu = null;
+            LastPresentedLayout = default;
+        }
+
         IClickableMenu? menu = Game1.activeClickableMenu;
         if (menu is null || Patcher is null)
             return;
