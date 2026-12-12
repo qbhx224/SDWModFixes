@@ -41,6 +41,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SelphModsFix", "SelphModsFi
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MobilePhoneFix", "MobilePhoneFix\MobilePhoneFix.csproj", "{DA247C51-8A6C-430F-B45F-894A67AB9903}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SunberryVillageFix", "SunberryVillageFix\SunberryVillageFix.csproj", "{9E6C41B2-5A3D-4B8F-9C21-7D4E8A1F3506}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -279,6 +281,18 @@ Global
 		{DA247C51-8A6C-430F-B45F-894A67AB9903}.Release|x64.Build.0 = Release|Any CPU
 		{DA247C51-8A6C-430F-B45F-894A67AB9903}.Release|x86.ActiveCfg = Release|Any CPU
 		{DA247C51-8A6C-430F-B45F-894A67AB9903}.Release|x86.Build.0 = Release|Any CPU
+		{9E6C41B2-5A3D-4B8F-9C21-7D4E8A1F3506}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9E6C41B2-5A3D-4B8F-9C21-7D4E8A1F3506}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9E6C41B2-5A3D-4B8F-9C21-7D4E8A1F3506}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{9E6C41B2-5A3D-4B8F-9C21-7D4E8A1F3506}.Debug|x64.Build.0 = Debug|Any CPU
+		{9E6C41B2-5A3D-4B8F-9C21-7D4E8A1F3506}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{9E6C41B2-5A3D-4B8F-9C21-7D4E8A1F3506}.Debug|x86.Build.0 = Debug|Any CPU
+		{9E6C41B2-5A3D-4B8F-9C21-7D4E8A1F3506}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9E6C41B2-5A3D-4B8F-9C21-7D4E8A1F3506}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9E6C41B2-5A3D-4B8F-9C21-7D4E8A1F3506}.Release|x64.ActiveCfg = Release|Any CPU
+		{9E6C41B2-5A3D-4B8F-9C21-7D4E8A1F3506}.Release|x64.Build.0 = Release|Any CPU
+		{9E6C41B2-5A3D-4B8F-9C21-7D4E8A1F3506}.Release|x86.ActiveCfg = Release|Any CPU
+		{9E6C41B2-5A3D-4B8F-9C21-7D4E8A1F3506}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

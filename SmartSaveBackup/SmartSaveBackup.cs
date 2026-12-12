@@ -80,7 +80,12 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
     private static IMobileFixRegistry Registry = null!;
     private static string PluginDir = string.Empty;
     private static BackupConfig Config = new();
-    private static bool IsPatched;
+    private static Harmony? PatchHarmony;
+    private static bool OptionsPagePatched;
+    private static bool SaveWholeBackupPatched;
+    private static bool EmergencyBackupPatched;
+    private static bool SetGameModePatched;
+    private static bool GameDrawPatched;
 
     // Active save / load state
     private static IEnumerator<int>? ActiveSaveEnumerator;
@@ -160,67 +165,102 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
 
     private static void ApplyPatches(Harmony _)
     {
-        if (IsPatched)
+        if (OptionsPagePatched && SaveWholeBackupPatched && EmergencyBackupPatched && SetGameModePatched && GameDrawPatched)
             return;
-        IsPatched = true;
+
+        PatchHarmony ??= Registry.CreateHarmony("SDWModFixes.SmartSaveBackup");
+        Harmony harmony = PatchHarmony;
+        List<string> missingFeatures = [];
+
+        TryInstallPatch(
+            ref OptionsPagePatched,
+            "OptionsPage QuickSave UI",
+            () => AccessTools.Constructor(typeof(OptionsPage), [
+                typeof(int), typeof(int), typeof(int), typeof(int), typeof(float), typeof(float)
+            ]),
+            target => harmony.Patch(
+                original: target,
+                postfix: new HarmonyMethod(typeof(SmartSaveBackup), nameof(Postfix_OptionsPage_Ctor))
+            ),
+            missingFeatures);
+
+        TryInstallPatch(
+            ref SaveWholeBackupPatched,
+            "Game1.saveWholeBackup redirect",
+            () => AccessTools.Method(typeof(Game1), nameof(Game1.saveWholeBackup)),
+            target => harmony.Patch(
+                original: target,
+                prefix: new HarmonyMethod(typeof(SmartSaveBackup), nameof(Prefix_SaveWholeBackup))
+            ),
+            missingFeatures);
+
+        TryInstallPatch(
+            ref EmergencyBackupPatched,
+            "Game1.emergencyBackup guard",
+            () => AccessTools.Method(typeof(Game1), nameof(Game1.emergencyBackup)),
+            target => harmony.Patch(
+                original: target,
+                prefix: new HarmonyMethod(typeof(SmartSaveBackup), nameof(Prefix_EmergencyBackup))
+            ),
+            missingFeatures);
+
+        // Seamless QuickLoad guards: suppress TitleMenu creation & render black DrawLoadScreen ONLY while IsSilentQuickLoading is true.
+        TryInstallPatch(
+            ref SetGameModePatched,
+            "Game1.setGameMode seamless QuickLoad guard",
+            () => AccessTools.Method(typeof(Game1), nameof(Game1.setGameMode), [typeof(byte)]),
+            target => harmony.Patch(
+                original: target,
+                prefix: new HarmonyMethod(typeof(SmartSaveBackup), nameof(Prefix_SetGameMode))
+            ),
+            missingFeatures);
+
+        TryInstallPatch(
+            ref GameDrawPatched,
+            "Game1._draw black-screen QuickLoad overlay",
+            () => AccessTools.Method(typeof(Game1), "_draw", [typeof(GameTime), typeof(RenderTarget2D)]),
+            target => harmony.Patch(
+                original: target,
+                prefix: new HarmonyMethod(typeof(SmartSaveBackup), nameof(Prefix_Game1_Draw))
+            ),
+            missingFeatures);
+
+        if (missingFeatures.Count == 0)
+        {
+            Monitor.Log("[SmartSaveBackup] Active: Isolated QuickSave slot, seamless black-screen QuickLoad & parchment toast enabled.");
+        }
+        else
+        {
+            Monitor.Log($"[SmartSaveBackup] Partially initialized; unavailable feature(s): {string.Join(", ", missingFeatures)}.", LogLevel.Warn);
+        }
+    }
+
+    private static void TryInstallPatch(
+        ref bool patchedFlag,
+        string featureName,
+        Func<MethodBase?> resolveTarget,
+        Action<MethodBase> install,
+        List<string> missingFeatures)
+    {
+        if (patchedFlag)
+            return;
 
         try
         {
-            Harmony harmony = Registry.CreateHarmony("SDWModFixes.SmartSaveBackup");
-
-            ConstructorInfo? optionPageCtor = AccessTools.Constructor(typeof(OptionsPage), [
-                typeof(int), typeof(int), typeof(int), typeof(int), typeof(float), typeof(float)
-            ]);
-            if (optionPageCtor is not null)
+            MethodBase? target = resolveTarget();
+            if (target is null)
             {
-                harmony.Patch(
-                    original: optionPageCtor,
-                    postfix: new HarmonyMethod(typeof(SmartSaveBackup), nameof(Postfix_OptionsPage_Ctor))
-                );
+                missingFeatures.Add($"{featureName} (target not found)");
+                return;
             }
 
-            MethodInfo? saveWholeBackup = AccessTools.Method(typeof(Game1), nameof(Game1.saveWholeBackup));
-            if (saveWholeBackup is not null)
-            {
-                harmony.Patch(
-                    original: saveWholeBackup,
-                    prefix: new HarmonyMethod(typeof(SmartSaveBackup), nameof(Prefix_SaveWholeBackup))
-                );
-            }
-
-            MethodInfo? emergencyBackup = AccessTools.Method(typeof(Game1), nameof(Game1.emergencyBackup));
-            if (emergencyBackup is not null)
-            {
-                harmony.Patch(
-                    original: emergencyBackup,
-                    prefix: new HarmonyMethod(typeof(SmartSaveBackup), nameof(Prefix_EmergencyBackup))
-                );
-            }
-
-            // Seamless QuickLoad guards: suppress TitleMenu creation & render black DrawLoadScreen ONLY while IsSilentQuickLoading is true.
-            MethodInfo? setGameMode = AccessTools.Method(typeof(Game1), nameof(Game1.setGameMode), [typeof(byte)]);
-            if (setGameMode is not null)
-            {
-                harmony.Patch(
-                    original: setGameMode,
-                    prefix: new HarmonyMethod(typeof(SmartSaveBackup), nameof(Prefix_SetGameMode))
-                );
-            }
-
-            MethodInfo? gameDraw = AccessTools.Method(typeof(Game1), "_draw", [typeof(GameTime), typeof(RenderTarget2D)]);
-            if (gameDraw is not null)
-            {
-                harmony.Patch(
-                    original: gameDraw,
-                    prefix: new HarmonyMethod(typeof(SmartSaveBackup), nameof(Prefix_Game1_Draw))
-                );
-            }
-
-            Monitor.Log("[SmartSaveBackup] Active: Isolated QuickSave slot, seamless black-screen QuickLoad & parchment toast enabled.");
+            install(target);
+            patchedFlag = true;
         }
         catch (Exception ex)
         {
-            Monitor.Log($"[SmartSaveBackup] Initialization failed: {ex}", LogLevel.Error);
+            missingFeatures.Add($"{featureName} ({ex.Message})");
+            Monitor.Log($"[SmartSaveBackup] Failed patching {featureName}: {ex}", LogLevel.Warn);
         }
     }
 

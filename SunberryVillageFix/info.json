@@ -1,0 +1,9 @@
+{
+  "name": "Sunberry Village 修复",
+  "version": "1.0.0",
+  "targetModId": "SunberryTeam.SBVSMAPI",
+  "targetModIds": [
+    "SunberryTeam.SBVSMAPI"
+  ],
+  "description": "装了「Sunberry Village」建议开启：修复安卓 Mono 运行时提前触发 TarotManager 静态构造导致 BuffIcons 资产未注册即加载、进而使模组启动崩溃的问题。"
+}

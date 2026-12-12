@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Sunberry Village 安卓兼容修复</Description>
+    <AssemblyName>SunberryVillageFix</AssemblyName>
+  </PropertyGroup>
+</Project>

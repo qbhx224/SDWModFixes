@@ -1,7 +1,7 @@
 {
   "id": "MobileCoopEnhancer",
   "name": "多人联机增强",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "解锁主界面「合作」按钮，支持自动找附近房间、粘贴地址直连好友、收藏常用房间，房主和客机都能随时看实时延迟，还会提醒双方模组是否一致。",
   "hotReload": true,
   "configEditor": "schema",

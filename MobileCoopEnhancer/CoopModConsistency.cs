@@ -27,7 +27,9 @@ internal sealed class ModDiffReport
     public string ShortSummary()
     {
         if (!PeerHasSmapi)
-            return HostModCount > 0 ? $"原版端 (缺 {MissingRequiredOnClient.Count} 个 Mod)" : "原版端 · Mod一致";
+            return MissingRequiredOnClient.Count > 0
+                ? $"原版端 (缺 {MissingRequiredOnClient.Count} 个 Mod)"
+                : "原版端 · 无需补装 Mod";
         if (!HasActionableDiff)
             return "Mod一致";
         if (MissingRequiredOnClient.Count > 0 && VersionMismatches.Count > 0)
@@ -157,19 +159,19 @@ internal static class CoopModConsistency
             return CachedFingerprint;
 
         IReadOnlyList<LocalModEntry> mods = GetLocalMods();
-        List<string> syncedIds = mods
+        List<string> syncedEntries = mods
             .Where(m => !m.IsClientOnly)
-            .Select(m => m.Id.ToLowerInvariant())
-            .OrderBy(id => id, StringComparer.Ordinal)
+            .Select(m => $"{m.Id.ToLowerInvariant()}@{NormalizeMajorMinor(m.Version)}")
+            .OrderBy(entry => entry, StringComparer.Ordinal)
             .ToList();
 
-        if (syncedIds.Count == 0)
+        if (syncedEntries.Count == 0)
         {
             CachedFingerprint = "VANILLA00000";
             return CachedFingerprint;
         }
 
-        string joined = string.Join('|', syncedIds);
+        string joined = string.Join('|', syncedEntries);
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(joined));
         CachedFingerprint = Convert.ToHexString(hash)[..12];
         return CachedFingerprint;
@@ -251,18 +253,25 @@ internal static class CoopModConsistency
         return false;
     }
 
+    private static string NormalizeMajorMinor(string version)
+    {
+        if (string.IsNullOrWhiteSpace(version))
+            return "0.0";
+
+        string trimmed = version.Trim();
+        string[] parts = trimmed.Split('.');
+        if (parts.Length >= 2)
+            return $"{parts[0].ToLowerInvariant()}.{parts[1].ToLowerInvariant()}";
+
+        return trimmed.ToLowerInvariant();
+    }
+
     private static bool AreMajorMinorCompatible(string hostVer, string clientVer)
     {
         if (string.Equals(hostVer, clientVer, StringComparison.OrdinalIgnoreCase))
             return true;
 
-        string[] h = hostVer.Split('.');
-        string[] c = clientVer.Split('.');
-        if (h.Length >= 2 && c.Length >= 2)
-            return string.Equals(h[0], c[0], StringComparison.OrdinalIgnoreCase)
-                && string.Equals(h[1], c[1], StringComparison.OrdinalIgnoreCase);
-
-        return false;
+        return string.Equals(NormalizeMajorMinor(hostVer), NormalizeMajorMinor(clientVer), StringComparison.Ordinal);
     }
 
     private static void EnsureReflection()

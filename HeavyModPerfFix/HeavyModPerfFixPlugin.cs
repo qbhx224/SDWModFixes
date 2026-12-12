@@ -374,16 +374,19 @@ public sealed class HeavyModPerfFixPlugin : IMobileFixPlugin
         if (string.IsNullOrEmpty(locationName))
             return false;
 
-        key = new ProjectionCacheKey(locationName, tileX, tileY);
-        if (ProjectionCache.TryGetValue(key, out ProjectionCacheEntry entry))
+        var candidate = new ProjectionCacheKey(locationName, tileX, tileY);
+        if (ProjectionCache.TryGetValue(candidate, out ProjectionCacheEntry entry))
         {
             long age = Stopwatch.GetTimestamp() - entry.TimestampTicks;
             if (age <= ProjectionCacheDurationTicks)
             {
                 value = entry.Value;
+                // Keep key = default on cache hit so Harmony Postfix skips StoreCachedProjection
+                // without evicting other entries or refreshing the original TTL.
                 return true;
             }
         }
+        key = candidate;
         return false;
     }
 

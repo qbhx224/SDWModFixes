@@ -1170,7 +1170,9 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
         if (!ScreenKeyGmcmBridge.IsGmcmLoaded(Registry))
             return;
 
-        DiscoveredHotkeyDocument doc = ScreenKeyGmcmBridge.CollectFromGmcm(Registry, Monitor);
+        if (!ScreenKeyGmcmBridge.TryCollectFromGmcm(Registry, Monitor, out DiscoveredHotkeyDocument doc))
+            return;
+
         ScreenKeyPresetStore.SaveDiscoveredHotkeys(PluginDir, doc, Monitor);
         Monitor.Log($"[ScreenKeyOverlay] Captured {doc.Entries.Count} GMCM keybind(s) across loaded mods.");
 

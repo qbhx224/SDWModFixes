@@ -74,9 +74,9 @@ internal static class ScreenKeyGmcmBridge
         }
     }
 
-    internal static DiscoveredHotkeyDocument CollectFromGmcm(IMobileFixRegistry registry, IMonitor monitor)
+    internal static bool TryCollectFromGmcm(IMobileFixRegistry registry, IMonitor monitor, out DiscoveredHotkeyDocument doc)
     {
-        DiscoveredHotkeyDocument doc = new()
+        doc = new()
         {
             SchemaVersion = 1,
             CapturedAtUtc = DateTime.UtcNow,
@@ -86,7 +86,7 @@ internal static class ScreenKeyGmcmBridge
 
         IMod? gmcmMod = registry.GetMod(GmcmModId);
         if (gmcmMod is null)
-            return doc;
+            return false;
 
         doc.GmcmLoaded = true;
 
@@ -96,7 +96,10 @@ internal static class ScreenKeyGmcmBridge
             object? cfgMgr = cfgMgrField?.GetValue(gmcmMod);
             MethodInfo? getAllMethod = cfgMgr is not null ? AccessTools.Method(cfgMgr.GetType(), "GetAll", Type.EmptyTypes) : null;
             if (cfgMgr is null || getAllMethod?.Invoke(cfgMgr, null) is not IEnumerable allConfigs)
-                return doc;
+            {
+                monitor.Log("[ScreenKeyOverlay] GMCM ConfigManager.GetAll() unavailable; keeping previous discovered hotkeys.", LogLevel.Warn);
+                return false;
+            }
 
             foreach (object? modConfig in allConfigs)
             {
@@ -169,10 +172,11 @@ internal static class ScreenKeyGmcmBridge
         }
         catch (Exception ex)
         {
-            monitor.Log($"[ScreenKeyOverlay] Failed reading GMCM registered keybinds: {ex.Message}", LogLevel.Warn);
+            monitor.Log($"[ScreenKeyOverlay] Failed reading GMCM registered keybinds (keeping previous snapshot): {ex.Message}", LogLevel.Warn);
+            return false;
         }
 
-        return doc;
+        return true;
     }
 
     internal static int SyncButtonsWithGmcm(List<RuntimeKeyButton> buttons, DiscoveredHotkeyDocument doc, IMonitor monitor)

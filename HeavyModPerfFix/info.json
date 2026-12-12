@@ -1,6 +1,6 @@
 {
   "name": "重型模组优化",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "为自动化（Automate）分批刷新机器，减少小地图（NPCMapLocations）与生产进度条（ObjectProgressBars）的重复计算与内存分配，并在过夜黑屏或退回标题页时清理闲置贴图与内存。",
   "hotReload": false,
   "configEditor": "schema",
