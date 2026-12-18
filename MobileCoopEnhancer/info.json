@@ -1,7 +1,7 @@
 {
   "id": "MobileCoopEnhancer",
   "name": "多人联机增强",
-  "version": "2.0.2",
+  "version": "2.1.0",
   "description": "解锁主界面「合作」按钮，支持自动找附近房间、粘贴地址直连好友、收藏常用房间，房主和客机都能随时看实时延迟，还会提醒双方模组是否一致。",
   "hotReload": true,
   "configEditor": "schema",
@@ -11,35 +11,102 @@
       "type": "bool",
       "title": "开启多人联机功能",
       "subtitle": "显示主界面「合作」按钮，开启联机大厅和房主/客机辅助功能",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "開啟多人連線功能",
+          "subtitle": "顯示主畫面「合作」按鈕，開啟連線大廳和房主/用戶端輔助功能"
+        },
+        "en": {
+          "title": "Enable multiplayer",
+          "subtitle": "Show Co-op on the title screen and enable the lobby and tools for hosts and guests."
+        }
+      }
     },
     {
       "key": "EnableLanDiscovery",
       "type": "bool",
       "title": "自动寻找附近房间",
       "subtitle": "打开「加入」页时，自动搜同一 Wi-Fi、热点或组网里的手机和电脑房间",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "自動尋找附近房間",
+          "subtitle": "開啟「加入」頁時，自動搜同一 Wi-Fi、熱點或虛擬網路裡的手機和電腦房間"
+        },
+        "en": {
+          "title": "Find nearby farms",
+          "subtitle": "Search for mobile and PC hosts on the same Wi-Fi, hotspot or virtual network when opening Join."
+        }
+      }
+    },
+    {
+      "key": "EnableRemoteCoop",
+      "type": "bool",
+      "title": "异地联机",
+      "subtitle": "自动识别启动器中的异地房间，独立于局域网扫描",
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "遠端連線",
+          "subtitle": "自動辨識啟動器中的遠端房間，獨立於區域網路掃描"
+        },
+        "en": {
+          "title": "Remote Co-op",
+          "subtitle": "Detect launcher rooms even when LAN discovery is off."
+        }
+      }
     },
     {
       "key": "HostPort",
       "type": "int",
       "title": "开房端口号",
       "subtitle": "默认 24642，一般不用改（可填 1024～65535）",
-      "default": 24642
+      "default": 24642,
+      "i18n": {
+        "zh_Hant": {
+          "title": "開房連接埠",
+          "subtitle": "預設 24642，一般不用改（可填 1024～65535）"
+        },
+        "en": {
+          "title": "Host port",
+          "subtitle": "Default is 24642. Use a port from 1024 to 65535."
+        }
+      }
     },
     {
       "key": "ShowHostBannerOnStart",
       "type": "bool",
       "title": "开房时提示房间地址",
       "subtitle": "当房主进农场时，在屏幕上弹出一次连接地址，方便直接发给好友",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "開房時提示房間位址",
+          "subtitle": "當房主進農場時，在螢幕上彈出一次連線位址，方便直接發給好友"
+        },
+        "en": {
+          "title": "Show address when hosting",
+          "subtitle": "Show the connection address once when you enter your farm so you can share it."
+        }
+      }
     },
     {
       "key": "AutoFixClientHud",
       "type": "bool",
       "title": "进房后自动校准界面",
       "subtitle": "加入别人房间后，自动调整工具栏和日期栏大小，防止界面错位",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "進房後自動校準介面",
+          "subtitle": "加入別人房間後，自動調整工具列和日期欄大小，防止介面錯位"
+        },
+        "en": {
+          "title": "Adjust the interface after joining",
+          "subtitle": "Resize the toolbar and date display to prevent overlapping controls."
+        }
+      }
     },
     {
       "key": "ModMismatchPolicy",
@@ -50,17 +117,61 @@
       "options": [
         {
           "value": "Warn",
-          "label": "弹窗提醒（自己选继续玩还是退出）"
+          "label": "弹窗提醒（自己选继续玩还是退出）",
+          "i18n": {
+            "zh_Hant": {
+              "label": "顯示提醒，自行決定繼續或離開"
+            },
+            "en": {
+              "label": "Warn and let me decide"
+            }
+          }
         },
         {
           "value": "Strict",
-          "label": "直接拦截（不让缺模组的客机进来）"
+          "label": "直接拦截（不让缺模组的客机进来）",
+          "i18n": {
+            "zh_Hant": {
+              "label": "禁止缺少必要模組的玩家加入"
+            },
+            "en": {
+              "label": "Block players with missing mods"
+            }
+          }
         },
         {
           "value": "Ignore",
-          "label": "不管差异（所有人直接进）"
+          "label": "不管差异（所有人直接进）",
+          "i18n": {
+            "zh_Hant": {
+              "label": "忽略差異，允許所有人加入"
+            },
+            "en": {
+              "label": "Ignore differences"
+            }
+          }
         }
-      ]
+      ],
+      "i18n": {
+        "zh_Hant": {
+          "title": "模組不一致時的處理方式",
+          "subtitle": "房主和用戶端的玩法模組不同時的處理方式（美化類模組不會誤報）"
+        },
+        "en": {
+          "title": "Mod mismatch policy",
+          "subtitle": "Choose what happens when gameplay mods differ. Cosmetic mods are ignored."
+        }
+      }
     }
-  ]
+  ],
+  "i18n": {
+    "zh_Hant": {
+      "name": "多人連線增強",
+      "description": "解鎖主畫面「合作」按鈕，支援自動找附近房間、貼上位址直連好友、收藏常用房間，房主和用戶端都能隨時看即時延遲，還會提醒雙方模組是否一致。"
+    },
+    "en": {
+      "name": "Multiplayer enhancements",
+      "description": "Unlocks Co-op on the title screen. Discover nearby farms, paste an address or save favorites. Hosts and guests can view latency and check for mod differences."
+    }
+  }
 }

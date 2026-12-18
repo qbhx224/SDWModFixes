@@ -11,4 +11,7 @@
     <Compile Include="..\Shared\DeferredTouch.cs;..\Shared\MobilePatch.cs" />
     <None Update="info.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\UiText.cs" Link="UiText.cs" />
+  </ItemGroup>
 </Project>

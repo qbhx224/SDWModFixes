@@ -1,6 +1,6 @@
 {
   "name": "智能存档",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "白天探索、下矿都能随时存档，不会覆盖当天早上 6 点的主存档；就算闪退重进，也能稳稳回到早上或手动读回快存。",
   "hotReload": true,
   "configEditor": "schema",
@@ -10,28 +10,78 @@
       "type": "bool",
       "title": "开启随时快存",
       "subtitle": "在游戏设置里增加「即时存档 / 读取即时存档」，并禁用容易坏档的旧版紧急备份",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "啟用即時存檔",
+          "subtitle": "在遊戲設定裡增加「即時存檔 / 讀取即時存檔」，並停用容易壞檔的舊版緊急備份"
+        },
+        "en": {
+          "title": "Enable quicksaves",
+          "subtitle": "Add Quicksave and Load Quicksave to game settings and disable the older emergency backup to reduce save corruption."
+        }
+      }
     },
     {
       "key": "AutoClearQuickSaveOnNextDay",
       "type": "bool",
       "title": "睡到第二天自动清掉旧快存",
       "subtitle": "睡觉进入新一天后，自动删除昨天的临时快存，避免读错档",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "睡到第二天自動清掉舊即時存檔",
+          "subtitle": "睡覺進入新一天後，自動刪除昨天的臨時即時存檔，避免讀錯檔"
+        },
+        "en": {
+          "title": "Clear the quicksave the next day",
+          "subtitle": "Delete yesterday’s temporary quicksave when a new day starts."
+        }
+      }
     },
     {
       "key": "KeepRollingMorningCopy",
       "type": "bool",
       "title": "自动留一份早上存档",
       "subtitle": "每次快存前顺手留一份当天早上 6 点的安全备份，万一出问题可以恢复",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "自動留一份早上存檔",
+          "subtitle": "每次即時存檔前順手留一份當天早上 6 點的安全備份，萬一出問題可以恢復"
+        },
+        "en": {
+          "title": "Keep a morning backup",
+          "subtitle": "Before each quicksave, keep a copy of the 6 AM save for recovery."
+        }
+      }
     },
     {
       "key": "ShowParchmentToast",
       "type": "bool",
       "title": "存读档时弹出提示条",
       "subtitle": "保存或读档成功时，在画面上方显示提示条",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "存讀檔時彈出提示列",
+          "subtitle": "儲存或讀檔成功時，在畫面上方顯示提示列"
+        },
+        "en": {
+          "title": "Show save and load notifications",
+          "subtitle": "Show a banner at the top of the screen after saving or loading."
+        }
+      }
     }
-  ]
+  ],
+  "i18n": {
+    "zh_Hant": {
+      "name": "智慧存檔",
+      "description": "白天探索、下礦都能隨時存檔，不會覆寫當天早上 6 點的主存檔；就算閃退重進，也能穩穩回到早上或手動讀取即時存檔。"
+    },
+    "en": {
+      "name": "Smart Save",
+      "description": "Quicksave anywhere, even in the mines, without overwriting your 6 AM save. After a crash you can start from the morning or load your quicksave."
+    }
+  }
 }

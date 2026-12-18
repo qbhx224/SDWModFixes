@@ -477,7 +477,7 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
             return (baseSize, baseSize);
 
         string keyHint = string.Join("+", btn.Spec.Keys);
-        string rawLabel = string.IsNullOrWhiteSpace(btn.Spec.Label) ? keyHint : btn.Spec.Label;
+        string rawLabel = DisplayLabel(btn.Spec, keyHint);
         string label = ResolveRenderableLabel(font, rawLabel, keyHint);
         if (string.IsNullOrEmpty(label) || label.Length <= 2)
             return (baseSize, baseSize);
@@ -856,7 +856,7 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
                 return;
             }
 
-            if (showMethod.Invoke(null, ["SMAPI 调试命令", "输入命令（如 help / world_settime 0900 / patch summary）", LastConsoleCommand, false]) is not Task<string?> task)
+            if (showMethod.Invoke(null, [UiText.Pick("SMAPI 调试命令", "SMAPI 偵錯命令", "SMAPI Commands"), UiText.Pick("输入命令（如 help / world_settime 0900 / patch summary）", "輸入命令（如 help / world_settime 0900 / patch summary）", "Enter a command (e.g. help, world_settime 0900, patch summary)"), LastConsoleCommand, false]) is not Task<string?> task)
                 return;
 
             CommandPromptOpen = true;
@@ -875,7 +875,7 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
                 {
                     MobileCommandTool.SendCommand(raw);
                     Monitor.Log($"[ScreenKeyOverlay] Dispatched SMAPI command: {raw}", LogLevel.Info);
-                    PendingHudNotices.Enqueue($"已发送命令：{raw}");
+                    PendingHudNotices.Enqueue(string.Format(UiText.Pick("已发送命令：{0}", "已傳送命令：{0}", "Command sent: {0}"), raw));
                 }
                 catch (Exception ex)
                 {
@@ -957,7 +957,7 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
                     Rectangle btnInner = DrawTitlePlaqueButton(sb, plaqueTex, drawRect, tint, drawHighlightOutline: IsEditMode);
 
                     string keyHint = btn.IsSmapiCommand ? "CMD" : string.Join("+", btn.Spec.Keys);
-                    string rawLabel = string.IsNullOrWhiteSpace(btn.Spec.Label) ? keyHint : btn.Spec.Label;
+                    string rawLabel = DisplayLabel(btn.Spec, keyHint);
                     string label = ResolveRenderableLabel(font, rawLabel, keyHint);
                     string? subBadge = !string.Equals(label, keyHint, StringComparison.OrdinalIgnoreCase) && keyHint.Length <= 5
                         ? ResolveRenderableLabel(font, keyHint, "")
@@ -975,9 +975,9 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
                     Color.White * 0.98f
                 );
 
-                DrawStardewBarButton(sb, font, plaqueTex, EditSaveBtnBounds, new Color(185, 240, 185), ActiveEditBarAction == 1, ResolveRenderableLabel(font, "保存布局", "SAVE"));
-                DrawStardewBarButton(sb, font, plaqueTex, EditResetBtnBounds, new Color(255, 226, 165), ActiveEditBarAction == 2, ResolveRenderableLabel(font, "恢复默认", "RESET"));
-                DrawStardewBarButton(sb, font, plaqueTex, EditCancelBtnBounds, Color.White, ActiveEditBarAction == 3, ResolveRenderableLabel(font, "取消", "CANCEL"));
+                DrawStardewBarButton(sb, font, plaqueTex, EditSaveBtnBounds, new Color(185, 240, 185), ActiveEditBarAction == 1, ResolveRenderableLabel(font, UiText.Pick("保存布局", "儲存配置", "Save layout"), "SAVE"));
+                DrawStardewBarButton(sb, font, plaqueTex, EditResetBtnBounds, new Color(255, 226, 165), ActiveEditBarAction == 2, ResolveRenderableLabel(font, UiText.Pick("恢复默认", "恢復預設", "Reset"), "RESET"));
+                DrawStardewBarButton(sb, font, plaqueTex, EditCancelBtnBounds, Color.White, ActiveEditBarAction == 3, ResolveRenderableLabel(font, UiText.Pick("取消", "取消", "Cancel"), "CANCEL"));
             }
         }
         catch
@@ -1126,6 +1126,15 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
             sb.Draw(pixel, new Rectangle(x0 + 4 + i * (keyW + 2), topY, keyW, keyH), tint);
         sb.Draw(pixel, new Rectangle(x0 + 6, y0 + kh - keyH - 3, kw - 12, keyH), tint);
     }
+
+    // Resolve only the stock labels at display time, without rewriting a saved layout.
+    private static string DisplayLabel(ScreenKeyButtonSpec button, string keyHint) =>
+        (button.Id, button.Label) switch
+        {
+            ("builtin-emote", "表情" or "Emote") => UiText.Pick("表情", "表情", "Emote"),
+            ("builtin-smapi-cmd", "命令" or "指令" or "Command") => UiText.Pick("命令", "指令", "Command"),
+            _ => string.IsNullOrWhiteSpace(button.Label) ? keyHint : button.Label
+        };
 
     private static string ResolveRenderableLabel(SpriteFont font, string preferred, string fallback)
     {

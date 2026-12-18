@@ -17,4 +17,7 @@
       <Private>false</Private>
     </Reference>
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\UiText.cs" Link="UiText.cs" />
+  </ItemGroup>
 </Project>

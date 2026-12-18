@@ -1,6 +1,6 @@
 {
   "name": "主界面退出按钮",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "在游戏开始界面的右下角加一个退出按钮，点一下就能干净关闭游戏并回到启动器，不用强杀后台。",
   "hotReload": true,
   "configEditor": "schema",
@@ -10,14 +10,44 @@
       "type": "bool",
       "title": "在开始界面显示退出按钮",
       "subtitle": "按钮放在右下角「语言」图标的正上方",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "在開始介面顯示離開按鈕",
+          "subtitle": "按鈕放在右下角「語言」圖示的正上方"
+        },
+        "en": {
+          "title": "Show Exit on the title screen",
+          "subtitle": "Place the button above the language icon in the lower right."
+        }
+      }
     },
     {
       "key": "ConfirmBeforeExit",
       "type": "bool",
       "title": "点退出前先问一次",
       "subtitle": "点退出后先弹个确认框，防止手滑误点直接退出游戏",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "離開前先確認",
+          "subtitle": "點選離開後顯示確認視窗，避免誤觸而離開遊戲"
+        },
+        "en": {
+          "title": "Confirm before exiting",
+          "subtitle": "Ask for confirmation to prevent accidental exits."
+        }
+      }
     }
-  ]
+  ],
+  "i18n": {
+    "zh_Hant": {
+      "name": "主畫面離開按鈕",
+      "description": "在遊戲開始介面的右下角加一個離開按鈕，點一下就能正常關閉遊戲並返回啟動器。"
+    },
+    "en": {
+      "name": "Title screen exit button",
+      "description": "Adds an exit button in the lower right of the title screen to close the game and return to the launcher."
+    }
+  }
 }

@@ -1,6 +1,16 @@
 {
   "name": "星露谷扩展修复（SVE）",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "targetModId": "FlashShifter.StardewValleyExpandedALL",
-  "description": "装了 SVE 扩展模组建议开启：修复手机端进出扩展地图时，角色传送朝向不对或切图异常的问题，并修复铁匠铺环境音效尚未初始化时反复出现的空引用报错。"
+  "description": "装了 SVE 扩展模组建议开启：修复手机端进出扩展地图时，角色传送朝向不对或切图异常的问题，并修复铁匠铺环境音效尚未初始化时反复出现的空引用报错。",
+  "i18n": {
+    "zh_Hant": {
+      "name": "星露谷擴充修正（SVE）",
+      "description": "裝了 SVE 擴展模組建議開啟：修復手機版進出擴展地圖時，角色傳送朝向不對或切換地圖異常的問題，並修復鐵匠鋪環境音效尚未初始化時反覆出現的空值參考錯誤。"
+    },
+    "en": {
+      "name": "Stardew Valley Expanded fix (SVE)",
+      "description": "Recommended for SVE. Fixes facing direction and map transitions on custom maps, and prevents repeated errors before the blacksmith ambience is ready."
+    }
+  }
 }

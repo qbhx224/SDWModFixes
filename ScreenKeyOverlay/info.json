@@ -1,6 +1,6 @@
 {
   "name": "屏幕快捷键",
-  "version": "2.2.1",
+  "version": "2.2.2",
   "description": "在游戏画面上加一排可自定义的虚拟按键，方便手机按键盘快捷键打开模组菜单；默认自带「表情」与「SMAPI 调试命令」按钮，支持中文自适应宽度、避让工具栏、打开菜单自动收起、防连点误触与 GMCM 实时同步。",
   "hotReload": true,
   "configEditor": "screen_key_overlay",
@@ -32,5 +32,15 @@
     "TogglePillXRatio": 0.11,
     "TogglePillYRatio": 0.14,
     "CustomButtons": []
+  },
+  "i18n": {
+    "zh_Hant": {
+      "name": "螢幕按鍵",
+      "description": "在遊戲畫面上加一排可自訂的虛擬按鍵，方便手機按鍵盤快速鍵開啟模組選單；預設自帶「表情」與「SMAPI 偵錯命令」按鈕，支援中文自適應寬度、避讓工具列、開啟選單自動收起、防連點誤觸與 GMCM 即時同步。"
+    },
+    "en": {
+      "name": "On-Screen Keys",
+      "description": "Adds customizable shortcut buttons, including Emotes and SMAPI Commands. Buttons fit Chinese labels, avoid the toolbar, hide in menus, prevent accidental double taps and sync with GMCM."
+    }
   }
 }

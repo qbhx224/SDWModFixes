@@ -1,6 +1,6 @@
 {
   "name": "LookupAnything 手机适配",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "targetModId": "Pathoschild.LookupAnything",
   "description": "修正 LookupAnything 模组的手机搜索键盘和页面裁剪，支持上下滑动、按查询键后点选目标，以及在地图上原地长按查询。",
   "hotReload": false,
@@ -11,14 +11,34 @@
       "type": "bool",
       "title": "开启点选查询",
       "subtitle": "按查询键后，轻点想查询的目标。再按一次取消。",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "開啟點選查詢",
+          "subtitle": "按查詢鍵後，輕點想查詢的目標。再按一次取消。"
+        },
+        "en": {
+          "title": "Tap to look up",
+          "subtitle": "Press the lookup key, then tap a target. Press the key again to cancel."
+        }
+      }
     },
     {
       "key": "EnableLongPress",
       "type": "bool",
       "title": "在地图上长按查询",
       "subtitle": "没有打开菜单时，手指停在目标上即可查询。",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "在地圖上長按查詢",
+          "subtitle": "沒有開啟選單時，手指停在目標上即可查詢。"
+        },
+        "en": {
+          "title": "Long press on the map",
+          "subtitle": "Hold a target to look it up when no menu is open."
+        }
+      }
     },
     {
       "key": "LongPressMs",
@@ -28,13 +48,40 @@
       "max": 1500,
       "step": 50,
       "unit": "毫秒",
-      "default": 450
+      "default": 450,
+      "i18n": {
+        "zh_Hant": {
+          "title": "長按觸發時間"
+        },
+        "en": {
+          "title": "Long press duration",
+          "unit": "ms"
+        }
+      }
     },
     {
       "key": "EnableTouchDragScroll",
       "type": "bool",
       "title": "滑动滚动详情和搜索结果",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "滑動瀏覽詳細資料和搜尋結果"
+        },
+        "en": {
+          "title": "Swipe through details and search results"
+        }
+      }
     }
-  ]
+  ],
+  "i18n": {
+    "zh_Hant": {
+      "name": "LookupAnything",
+      "description": "修正 LookupAnything 模組的手機搜尋鍵盤和頁面裁剪，支援上下滑動、按查詢鍵後點選目標，以及在地圖上原地長按查詢。"
+    },
+    "en": {
+      "name": "LookupAnything",
+      "description": "Fixes the search keyboard and page clipping in LookupAnything. Swipe to scroll, press the lookup key and tap a target, or hold a target on the map."
+    }
+  }
 }

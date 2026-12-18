@@ -1,6 +1,6 @@
 {
   "name": "手机模组适配",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "targetModId": "aedenthorn.MobilePhone",
   "description": "将手机图标停靠在任务按钮左侧，固定手机界面尺寸，并修正地图缩放后的点击和拖动。",
   "hotReload": false,
@@ -10,13 +10,39 @@
       "key": "DockNextToQuestButton",
       "type": "bool",
       "title": "将手机图标固定在任务按钮左侧",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "將手機圖示固定在任務按鈕左側"
+        },
+        "en": {
+          "title": "Dock the phone icon to the left of the quest button"
+        }
+      }
     },
     {
       "key": "KeepFixedPhoneSize",
       "type": "bool",
       "title": "地图缩放时保持展开的手机尺寸",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "地圖縮放時保持展開的手機尺寸"
+        },
+        "en": {
+          "title": "Keep the phone size fixed when zooming"
+        }
+      }
     }
-  ]
+  ],
+  "i18n": {
+    "zh_Hant": {
+      "name": "手機模組支援",
+      "description": "將手機圖示停靠在任務按鈕左側，固定手機介面尺寸，並修正地圖縮放後的點選和拖曳。"
+    },
+    "en": {
+      "name": "Mobile Phone support",
+      "description": "Docks the phone icon to the left of the quest button, keeps the phone size fixed and corrects taps and dragging after zooming."
+    }
+  }
 }

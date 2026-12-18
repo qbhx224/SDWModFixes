@@ -1,10 +1,20 @@
 {
   "name": "额外机器与动物配置修复（ExtraMachineConfig / ExtraAnimalConfig）",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "targetModId": "selph.ExtraMachineConfig",
   "targetModIds": [
     "selph.ExtraMachineConfig",
     "selph.ExtraAnimalConfig"
   ],
-  "description": "装了「额外机器配置（ExtraMachineConfig）」或「额外动物配置（ExtraAnimalConfig）」建议开启：修复安卓版合成页与畜棚交互字节码差异导致的启动报错，让两款前置框架完整生效。"
+  "description": "装了「额外机器配置（ExtraMachineConfig）」或「额外动物配置（ExtraAnimalConfig）」建议开启：修复安卓版合成页与畜棚交互字节码差异导致的启动报错，让两款前置框架完整生效。",
+  "i18n": {
+    "zh_Hant": {
+      "name": "額外機器與動物設定修正",
+      "description": "裝了「額外機器設定（ExtraMachineConfig）」或「額外動物設定（ExtraAnimalConfig）」建議開啟：修復 Android 版合成頁與畜棚互動位元組碼差異導致的啟動出錯，讓兩款前置框架完整生效。"
+    },
+    "en": {
+      "name": "Extra machines and animal configuration fix",
+      "description": "Recommended for ExtraMachineConfig or ExtraAnimalConfig. Fixes startup errors caused by differences in Android crafting and barn interaction code."
+    }
+  }
 }

@@ -14,6 +14,9 @@ internal sealed class CoopConfig
 {
     public bool Enabled { get; set; } = true;
     public bool EnableLanDiscovery { get; set; } = true;
+    public bool EnableRemoteCoop { get; set; } = true;
+    internal RemoteCoopSession? Remote => RemoteCoopSession.Get(Enabled && EnableRemoteCoop);
+    internal int EffectiveHostPort => Remote is { Role: "host" } session ? session.Endpoint.Port : ValidatedHostPort;
     public int HostPort { get; set; } = 24642;
     public bool ShowHostBannerOnStart { get; set; } = true;
     public bool AutoFixClientHud { get; set; } = true;

@@ -53,7 +53,7 @@ public sealed class ScreenKeyPreset
 {
     public int SchemaVersion { get; set; } = 1;
     public string Id { get; set; } = "custom";
-    public string Name { get; set; } = "自定义预设";
+    public string Name { get; set; } = UiText.Pick("自定义预设", "自訂預設", "Custom preset");
     public string Author { get; set; } = "ReSDW";
     public string Description { get; set; } = string.Empty;
     public List<string> TargetMods { get; set; } = [];

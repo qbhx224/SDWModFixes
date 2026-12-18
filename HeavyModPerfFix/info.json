@@ -1,6 +1,6 @@
 {
   "name": "重型模组优化",
-  "version": "2.2.1",
+  "version": "2.2.2",
   "description": "为自动化（Automate）分批刷新机器，减少小地图（NPCMapLocations）与生产进度条（ObjectProgressBars）的重复计算与内存分配，并在过夜黑屏或退回标题页时清理闲置贴图与内存。",
   "hotReload": false,
   "configEditor": "schema",
@@ -10,14 +10,34 @@
       "type": "bool",
       "title": "开启重型模组减卡优化",
       "subtitle": "关闭后停用所有优化，包括过夜和退回标题页时的内存清理",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "啟用重型模組效能最佳化",
+          "subtitle": "關閉後停用所有最佳化，包括過夜和退回標題頁時的記憶體清理"
+        },
+        "en": {
+          "title": "Enable performance fixes",
+          "subtitle": "Turning this off also disables memory cleanup overnight and on return to the title screen."
+        }
+      }
     },
     {
       "key": "EnableAutomateReloadThrottling",
       "type": "bool",
       "title": "自动化机器分批处理（Automate）",
       "subtitle": "过图时不一次性刷新全部机器，改成几帧慢慢刷，避免切图瞬间卡住",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "自動化機器分批處理（Automate）",
+          "subtitle": "切換地圖時分批更新機器，減少畫面停頓"
+        },
+        "en": {
+          "title": "Batch machine updates (Automate)",
+          "subtitle": "Spread machine updates over several frames to avoid pauses when changing maps."
+        }
+      }
     },
     {
       "key": "AutomateMaxLocationsPerTick",
@@ -28,14 +48,36 @@
       "max": 5,
       "step": 1,
       "unit": "个",
-      "default": 1
+      "default": 1,
+      "i18n": {
+        "zh_Hant": {
+          "title": "每個影格可處理的地圖數量上限",
+          "subtitle": "數字越小，切換地圖越順暢。建議使用預設值 1",
+          "unit": "個"
+        },
+        "en": {
+          "title": "Maps per frame",
+          "subtitle": "Lower values make transitions smoother. The default of 1 usually works well.",
+          "unit": "maps"
+        }
+      }
     },
     {
       "key": "EnableNpcMapProjectionCache",
       "type": "bool",
       "title": "小地图减少重复计算（NPCMapLocations）",
       "subtitle": "短时间内记住村民在小地图上的位置，减少一直重复计算造成的掉帧",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "小地圖減少重複計算（NPCMapLocations）",
+          "subtitle": "短時間內記住村民在小地圖上的位置，減少一直重複計算造成的畫面卡頓"
+        },
+        "en": {
+          "title": "Cache villager positions (NPCMapLocations)",
+          "subtitle": "Briefly reuse villager positions to reduce repeated calculations and frame drops."
+        }
+      }
     },
     {
       "key": "NpcMapCacheDurationMs",
@@ -46,14 +88,35 @@
       "max": 300,
       "step": 25,
       "unit": "毫秒",
-      "default": 100
+      "default": 100,
+      "i18n": {
+        "zh_Hant": {
+          "title": "小地圖位置多久更新一次",
+          "subtitle": "間隔越長，運算量越小。建議使用預設值 100 毫秒"
+        },
+        "en": {
+          "title": "Map refresh interval",
+          "subtitle": "Longer intervals reduce CPU use. The default is 100 ms.",
+          "unit": "ms"
+        }
+      }
     },
     {
       "key": "EnableSleepMemoryCleanup",
       "type": "bool",
       "title": "过夜自动清理冗余贴图与内存",
       "subtitle": "睡觉黑屏或退回标题页时，内存偏高自动释放不再使用的贴图与原生内存，降低连玩多天闪退风险",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "過夜自動清理多餘貼圖與記憶體",
+          "subtitle": "睡覺時出現黑畫面或退回標題頁時，記憶體偏高自動釋放不再使用的貼圖與原生記憶體，降低連續遊玩多天後閃退的風險"
+        },
+        "en": {
+          "title": "Free unused textures and memory overnight",
+          "subtitle": "When memory use is high, release unused textures and native memory during sleep or on return to the title screen."
+        }
+      }
     },
     {
       "key": "SleepCleanupRssThresholdMb",
@@ -64,7 +127,17 @@
       "max": 4096,
       "step": 128,
       "unit": "MB",
-      "default": 1600
+      "default": 1600,
+      "i18n": {
+        "zh_Hant": {
+          "title": "觸發清理的記憶體門檻",
+          "subtitle": "實體記憶體超過這個值才在過夜時清理，低於門檻直接跳過不影響過夜速度"
+        },
+        "en": {
+          "title": "Memory threshold",
+          "subtitle": "Skip overnight cleanup when physical memory use is below this threshold."
+        }
+      }
     },
     {
       "key": "SleepCleanupMinDayInterval",
@@ -75,7 +148,28 @@
       "max": 14,
       "step": 1,
       "unit": "天",
-      "default": 2
+      "default": 2,
+      "i18n": {
+        "zh_Hant": {
+          "title": "最短清理間隔",
+          "subtitle": "兩次過夜清理之間最少隔幾天（返回標題頁時不受此限制）"
+        },
+        "en": {
+          "title": "Minimum cleanup interval",
+          "subtitle": "Minimum days between overnight cleanups. This limit does not apply when returning to the title screen.",
+          "unit": "days"
+        }
+      }
     }
-  ]
+  ],
+  "i18n": {
+    "zh_Hant": {
+      "name": "大型模組效能最佳化",
+      "description": "為自動化（Automate）分批重新整理機器，減少小地圖（NPCMapLocations）與生產進度條（ObjectProgressBars）的重複計算與記憶體分配，並在過夜黑畫面或退回標題頁時清理閒置貼圖與記憶體。"
+    },
+    "en": {
+      "name": "Heavy mod performance",
+      "description": "Spreads Automate machine updates over multiple frames, reduces calculations and allocations in NPCMapLocations and ObjectProgressBars, and releases unused textures and memory overnight or on return to the title screen."
+    }
+  }
 }

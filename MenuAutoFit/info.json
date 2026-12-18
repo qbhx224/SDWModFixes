@@ -1,6 +1,6 @@
 {
   "name": "模组界面自动缩放",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "很多电脑模组的窗口在手机上太大、按钮点不到，这个插件会自动把超出的弹窗缩进屏幕中间，方便触屏点击。",
   "hotReload": false,
   "configEditor": "schema",
@@ -10,7 +10,17 @@
       "type": "bool",
       "title": "开启模组弹窗自动缩放",
       "subtitle": "模组窗口太大超出屏幕时，自动缩小并居中显示",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "開啟模組快顯視窗自動縮放",
+          "subtitle": "模組視窗太大超出螢幕時，自動縮小並置中顯示"
+        },
+        "en": {
+          "title": "Fit mod windows to the screen",
+          "subtitle": "Shrink and center oversized mod windows."
+        }
+      }
     },
     {
       "key": "MarginPx",
@@ -21,7 +31,18 @@
       "max": 48,
       "step": 4,
       "unit": "像素",
-      "default": 12
+      "default": 12,
+      "i18n": {
+        "zh_Hant": {
+          "title": "視窗四周留邊",
+          "subtitle": "縮小後的視窗距離螢幕邊緣留出的空隙"
+        },
+        "en": {
+          "title": "Window margin",
+          "subtitle": "Space between the resized window and the screen edges.",
+          "unit": "px"
+        }
+      }
     },
     {
       "key": "MinScale",
@@ -32,28 +53,78 @@
       "max": 0.9,
       "step": 0.05,
       "display": "percent",
-      "default": 0.45
+      "default": 0.45,
+      "i18n": {
+        "zh_Hant": {
+          "title": "最小縮放比例",
+          "subtitle": "防止視窗縮得太小、字看不清（預設 45%）"
+        },
+        "en": {
+          "title": "Minimum scale",
+          "subtitle": "Keep text readable by limiting how far windows shrink. Default is 45%."
+        }
+      }
     },
     {
       "key": "RespectDisplayCutout",
       "type": "bool",
       "title": "避开挖孔和刘海",
       "subtitle": "自动让开前置摄像头和屏幕圆角，避免按钮被挡住",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "避開挖孔和劉海",
+          "subtitle": "自動讓開前置攝像頭和螢幕圓角，避免按鈕被擋住"
+        },
+        "en": {
+          "title": "Avoid display cutouts",
+          "subtitle": "Keep buttons clear of cameras and rounded corners."
+        }
+      }
     },
     {
       "key": "AutoFitDialogueBoxes",
       "type": "bool",
       "title": "同步适配模组对话框",
       "subtitle": "把模组弹出的长说明框、选项框也一起缩进屏幕里",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "同步調整模組對話方塊",
+          "subtitle": "把模組彈出的長說明框、選項框也一起縮進螢幕裡"
+        },
+        "en": {
+          "title": "Resize mod dialogs",
+          "subtitle": "Fit long descriptions and choice dialogs on screen."
+        }
+      }
     },
     {
       "key": "ExpandBackdropRects",
       "type": "bool",
       "title": "暗色背景铺满全屏",
       "subtitle": "弹窗后面的半透明黑底铺满整块屏幕，边缘不露白边",
-      "default": true
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "暗色背景鋪滿全螢幕",
+          "subtitle": "快顯視窗後面的半透明黑底鋪滿整塊螢幕，邊緣不露白邊"
+        },
+        "en": {
+          "title": "Extend dimming to screen edges",
+          "subtitle": "Cover the whole screen with the translucent backdrop behind dialogs."
+        }
+      }
     }
-  ]
+  ],
+  "i18n": {
+    "zh_Hant": {
+      "name": "模組介面自動縮放",
+      "description": "很多電腦模組的視窗在手機上太大、按鈕點不到，這個外掛程式會自動把超出的快顯視窗縮進螢幕中間，方便觸控點選。"
+    },
+    "en": {
+      "name": "Auto-fit mod menus",
+      "description": "Scales down oversized PC mod windows and centers them so you can reach every button on mobile."
+    }
+  }
 }

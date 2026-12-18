@@ -366,7 +366,7 @@ public sealed class LookupAnythingFix : IMobileFixPlugin
             return;
 
         string text = LocalizedContentManager.CurrentLanguageCode == LocalizedContentManager.LanguageCode.zh
-            ? "查询模式：轻点目标查看详情（再按一次取消）"
+            ? UiText.Pick("查询模式：轻点目标查看详情（再按一次取消）", "查詢模式：輕點目標查看詳情（再按一次取消）", "Lookup mode: tap a target for details. Press again to cancel.")
             : "Lookup mode: tap a target (press again to cancel)";
         Vector2 size = font.MeasureString(text);
         float scale = Math.Min(1f, (Game1.uiViewport.Width - 32f) / Math.Max(1f, size.X));

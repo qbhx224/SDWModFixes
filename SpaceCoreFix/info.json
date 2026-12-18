@@ -1,6 +1,16 @@
 {
   "name": "太空核心修复（SpaceCore）",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "targetModId": "spacechase0.SpaceCore",
-  "description": "原生兼容 Nexus 官方原版 SpaceCore，也支持社区安卓改版。修复安卓版补丁加载、存档序列化和技能增益兼容问题。"
+  "description": "原生兼容 Nexus 官方原版 SpaceCore，也支持社区安卓改版。修复安卓版补丁加载、存档序列化和技能增益兼容问题。",
+  "i18n": {
+    "zh_Hant": {
+      "name": "太空核心修正（SpaceCore）",
+      "description": "原生相容 Nexus 官方原版 SpaceCore，也支援社群 Android 改版。修復 Android 版補丁載入、存檔序列化和技能增益相容問題。"
+    },
+    "en": {
+      "name": "SpaceCore fix",
+      "description": "Supports the original SpaceCore from Nexus and community Android versions. Fixes patch loading, save serialization and skill buffs on Android."
+    }
+  }
 }

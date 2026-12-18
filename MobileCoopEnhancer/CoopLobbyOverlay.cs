@@ -22,6 +22,10 @@ internal sealed class CoopLobbyController
     private readonly Func<string> _getPluginDir;
     private readonly IMonitor _monitor;
     private readonly LanDiscoveryScanner _scanner = new();
+    private LanDiscoveryScanner? _remoteScanner;
+    private RemoteCoopSession? _remote;
+    private DiscoveredLanRoom? _farm;
+    private Rectangle _remoteCard;
     private readonly CoopPressFeedback _press = new();
 
     private static readonly MethodInfo? SetMenuMethod = AccessTools.Method(typeof(CoopGameMenu), "setMenu", [typeof(IClickableMenu)]);
@@ -68,6 +72,7 @@ internal sealed class CoopLobbyController
     public void OnLeaveLobby()
     {
         _press.Clear();
+        StopRemote();
         _draggingLan = false;
         _draggingSaved = false;
         if (_scannerActive)
@@ -76,6 +81,32 @@ internal sealed class CoopLobbyController
             _lanRooms.Clear();
             _scannerActive = false;
         }
+    }
+
+    private void StopRemote()
+    {
+        _remoteScanner?.Dispose();
+        _remoteScanner = null;
+        _remote = null;
+        _farm = null;
+    }
+
+    private void UpdateRemote(RemoteCoopSession? session)
+    {
+        if (session is not { Role: "guest" })
+        {
+            StopRemote();
+            return;
+        }
+        if (_remote?.SessionId != session.SessionId || !_remote.Endpoint.Equals(session.Endpoint))
+        {
+            StopRemote();
+            _remoteScanner = new LanDiscoveryScanner(session.Endpoint);
+            _remoteScanner.StartOrRefresh(session.Endpoint.Port, _monitor);
+        }
+        _remote = session;
+        _remoteScanner!.Poll(session.Endpoint.Port, _monitor);
+        _farm = _remoteScanner.GetSnapshot().FirstOrDefault();
     }
 
     private void EnsureScannerStarted()
@@ -111,7 +142,13 @@ internal sealed class CoopLobbyController
         // Top action bar inside container (spacious, easy-to-tap Stardew wooden buttons)
         int padX = 28;
         int barY = _container.Y + 22;
-        int barH = 66;
+        bool compact = _remote != null && _container.Height < 380;
+        int barH = compact ? 44 : 66;
+        if (_remote != null)
+        {
+            _remoteCard = new Rectangle(_container.X + padX, barY, _container.Width - 2 * padX, compact ? 54 : 74);
+            barY = _remoteCard.Bottom + 8;
+        }
         int btnGap = 16;
         int barInnerW = _container.Width - padX * 2;
         int btnW = (barInnerW - btnGap * 2) / 3;
@@ -121,8 +158,8 @@ internal sealed class CoopLobbyController
         _refreshBtn = new Rectangle(_pasteJoinBtn.Right + btnGap, barY, barInnerW - btnW * 2 - btnGap * 2, barH);
 
         // Two-column recessed split (Left 55%: Nearby LAN, Right 45%: Favorites & Recents)
-        int colsTop = barY + barH + 16;
-        int colsH = Math.Max(160, _container.Bottom - colsTop - 24);
+        int colsTop = barY + barH + (compact ? 8 : 16);
+        int colsH = Math.Max(132, _container.Bottom - colsTop - 20);
         int colGap = 18;
         int leftW = (barInnerW - colGap) * 55 / 100;
         int rightW = barInnerW - colGap - leftW;
@@ -140,7 +177,7 @@ internal sealed class CoopLobbyController
     private void RebuildCardBounds()
     {
         _lanCards.Clear();
-        const int lanCardH = 112;
+        int lanCardH = Math.Min(112, _lanListArea.Height);
         const int cardGap = 12;
         int lanMaxScroll = Math.Max(0, _lanRooms.Count * (lanCardH + cardGap) - _lanListArea.Height);
         _lanScroll = Math.Clamp(_lanScroll, 0, lanMaxScroll);
@@ -155,7 +192,7 @@ internal sealed class CoopLobbyController
         }
 
         _savedCards.Clear();
-        const int savedCardH = 92;
+        int savedCardH = Math.Min(92, _savedListArea.Height);
         int savedMaxScroll = Math.Max(0, _savedRooms.Count * (savedCardH + cardGap) - _savedListArea.Height);
         _savedScroll = Math.Clamp(_savedScroll, 0, savedMaxScroll);
 
@@ -180,8 +217,12 @@ internal sealed class CoopLobbyController
         _press.Advance(time.ElapsedGameTime.TotalSeconds);
 
         if (menu.isHostMenu)
+        {
+            StopRemote();
             return;
+        }
 
+        UpdateRemote(_getConfig().Remote);
         if (_lastW != Game1.uiViewport.Width || _lastH != Game1.uiViewport.Height || _container.Width <= 0)
             UpdateLayout(menu);
 
@@ -214,6 +255,24 @@ internal sealed class CoopLobbyController
         if (_press.IsPressed)
             return true;
 
+        if (_remote is { } session && _remoteCard.Contains(x, y))
+        {
+            if (_farm is not { } farm) return true;
+            if (!farm.ProtocolCompatible)
+            {
+                CoopUiStyle.ShowToast(UiText.Pick("游戏版本不兼容", "遊戲版本不相容", "Incompatible game versions"),
+                    farm.ProtocolVersion, 3.4, isWarning: true);
+                return true;
+            }
+            if (_press.Start("remote", () =>
+            {
+                if (_getConfig().Remote?.SessionId == session.SessionId)
+                    ConnectToAddress(menu, session.Endpoint.ToString(), null, null, remote: true);
+            }))
+                Game1.playSound("smallSelect");
+            return true;
+        }
+
         if (_inputBtn.Contains(x, y))
         {
             if (_press.Start("input", () => OpenManualAddressInput(menu, string.Empty)))
@@ -235,12 +294,12 @@ internal sealed class CoopLobbyController
                 CoopConfig cfg = _getConfig();
                 if (!cfg.EnableLanDiscovery)
                 {
-                    CoopUiStyle.ShowToast("局域网扫描已关闭", "可在启动器插件配置中开启", 2.6, isWarning: true);
+                    CoopUiStyle.ShowToast(UiText.Pick("局域网扫描已关闭", "區域網路掃描已關閉", "LAN discovery off"), UiText.Pick("可在启动器插件配置中开启", "可在啟動器插件設定中開啟", "Enable it in the launcher plugin settings"), 2.6, isWarning: true);
                     return;
                 }
                 _scannerActive = true;
                 _scanner.StartOrRefresh(cfg.ValidatedHostPort, _monitor);
-                CoopUiStyle.ShowToast("正在刷新局域网房间", $"扫描 UDP 端口 {CoopLanProtocol.DefaultPort}" + (cfg.ValidatedHostPort != CoopLanProtocol.DefaultPort ? $" / {cfg.ValidatedHostPort}" : ""), 2.0);
+                CoopUiStyle.ShowToast(UiText.Pick("正在刷新局域网房间", "正在重新整理區域網路房間", "Refreshing LAN farms"), string.Format(UiText.Pick("扫描 UDP 端口 {0}", "掃描 UDP 連接埠 {0}", "Scanning UDP port {0}"), CoopLanProtocol.DefaultPort) + (cfg.ValidatedHostPort != CoopLanProtocol.DefaultPort ? $" / {cfg.ValidatedHostPort}" : ""), 2.0);
             }))
             {
                 Game1.playSound("smallSelect");
@@ -325,7 +384,7 @@ internal sealed class CoopLobbyController
                 {
                     if (!room.ProtocolCompatible)
                     {
-                        CoopUiStyle.ShowToast("游戏版本不兼容", $"房主协议 {room.ProtocolVersion} ≠ 本机 {Multiplayer.protocolVersion}", 3.4, isWarning: true);
+                        CoopUiStyle.ShowToast(UiText.Pick("游戏版本不兼容", "遊戲版本不相容", "Incompatible game versions"), string.Format(UiText.Pick("房主协议 {0} ≠ 本机 {1}", "房主協議 {0} ≠ 本機 {1}", "Host protocol {0} ≠ local {1}"), room.ProtocolVersion, Multiplayer.protocolVersion), 3.4, isWarning: true);
                         Game1.playSound("cancel");
                         return true;
                     }
@@ -365,7 +424,7 @@ internal sealed class CoopLobbyController
                         entry.IsFavorite = !entry.IsFavorite;
                         CoopRoomStore.SaveRooms(_getPluginDir(), _savedRooms, _monitor);
                         RebuildCardBounds();
-                        CoopUiStyle.ShowToast(entry.IsFavorite ? "已加入收藏" : "已取消收藏", entry.Address, 1.8);
+                        CoopUiStyle.ShowToast(entry.IsFavorite ? UiText.Pick("已加入收藏", "已加入收藏", "Added to favorites") : UiText.Pick("已取消收藏", "已取消收藏", "Removed from favorites"), entry.Address, 1.8);
                     }))
                     {
                         Game1.playSound("coin");
@@ -405,23 +464,61 @@ internal sealed class CoopLobbyController
         // Main outer wooden frame (flush with native CoopMenu tabs!)
         CoopUiStyle.DrawMobilePanel(b, _container);
 
+        if (_remote is { } session)
+            DrawRemoteCard(b, bodyFont, session);
+
         // Top action bar: crisp Stardew wide wooden buttons (matches Host tab visual language)
-        CoopUiStyle.DrawNativeLabeledButton(b, titleFont, _inputBtn, "输入 IP / 域名", "Enter Address", Color.White, Color.SaddleBrown, _press.PressedKey == "input", 0.84f);
-        CoopUiStyle.DrawNativeLabeledButton(b, titleFont, _pasteJoinBtn, "粘贴剪贴板直连", "Paste & Join", new Color(218, 246, 208), CoopUiStyle.SuccessGreenInk, _press.PressedKey == "paste", 0.84f);
-        string refreshText = _scanner.IsScanning ? "扫描局域网中…" : "刷新局域网";
+        CoopUiStyle.DrawNativeLabeledButton(b, titleFont, _inputBtn, UiText.Pick("输入 IP / 域名", "輸入 IP / 域名", "IP or domain"), "Enter Address", Color.White, Color.SaddleBrown, _press.PressedKey == "input", 0.84f);
+        CoopUiStyle.DrawNativeLabeledButton(b, titleFont, _pasteJoinBtn, UiText.Pick("粘贴剪贴板直连", "貼上剪貼簿直連", "Paste and join"), "Paste & Join", new Color(218, 246, 208), CoopUiStyle.SuccessGreenInk, _press.PressedKey == "paste", 0.84f);
+        string refreshText = _scanner.IsScanning ? UiText.Pick("扫描局域网中…", "掃描區域網路中…", "Scanning…") : UiText.Pick("刷新局域网", "重新整理區域網路", "Refresh LAN");
         CoopUiStyle.DrawNativeLabeledButton(b, titleFont, _refreshBtn, refreshText, "Refresh LAN", Color.White, Color.SaddleBrown, _press.PressedKey == "refresh", 0.84f);
 
         // Left column: Recessed soft parchment + large dialogueFont header + accent divider
         CoopUiStyle.DrawSoftRecessedPanel(b, _lanPanel);
-        DrawColumnHeader(b, titleFont, _lanPanel, $"附近局域网 ({_lanRooms.Count})", $"Nearby LAN ({_lanRooms.Count})");
+        DrawColumnHeader(b, titleFont, _lanPanel, string.Format(UiText.Pick("附近局域网 ({0})", "附近區域網路 ({0})", "Nearby farms ({0})"), _lanRooms.Count), $"Nearby LAN ({_lanRooms.Count})");
         DrawLanRoomsList(b, titleFont, bodyFont);
 
         // Right column: Favorites & Recent direct-connect rooms
         CoopUiStyle.DrawSoftRecessedPanel(b, _savedPanel);
-        DrawColumnHeader(b, titleFont, _savedPanel, $"收藏 & 最近直连 ({_savedRooms.Count})", $"Saved & Recent ({_savedRooms.Count})");
+        DrawColumnHeader(b, titleFont, _savedPanel, string.Format(UiText.Pick("收藏 & 最近直连 ({0})", "收藏 & 最近直連 ({0})", "Favorites & recent ({0})"), _savedRooms.Count), $"Saved & Recent ({_savedRooms.Count})");
         DrawSavedRoomsList(b, titleFont, bodyFont);
 
         CoopUiStyle.DrawActiveToast(b);
+    }
+
+    private void DrawRemoteCard(SpriteBatch b, SpriteFont font, RemoteCoopSession session)
+    {
+        Rectangle inner = CoopUiStyle.DrawNativeCard(b, _remoteCard, new Color(219, 245, 230),
+            _press.PressedKey == "remote", borderScale: 2.5f);
+        string mode = session.Transport switch
+        {
+            "p2p" => UiText.Pick("P2P 直连", "P2P 直連", "P2P Direct"),
+            "relay" => UiText.Pick("中继", "中繼", "Relayed"),
+            _ => UiText.Pick("连接中", "連線中", "Connecting")
+        };
+        if (session.RttMs is int ms) mode += $" · {ms} ms";
+        string room = UiText.Pick("异地房间", "遠端房間", "Remote room") + " " + session.RoomDisplayCode;
+        string action = _farm == null
+            ? UiText.Pick("等待房主开启农场", "等待房主開啟農場", "Waiting for farm")
+            : UiText.Pick("点击加入", "點選加入", "Tap to join") + " " + _farm.FarmName;
+        string local = CoopModConsistency.GetLocalModFingerprint();
+        bool known = _farm is { IsReSdwHost: true, ModFingerprint.Length: 12 } && local.Length > 0;
+        bool match = known && string.Equals(_farm!.ModFingerprint, local, StringComparison.OrdinalIgnoreCase);
+        string badge = !known ? UiText.Pick("Mod 指纹未知", "Mod 指紋未知", "Mods unknown")
+            : match ? UiText.Pick("Mod 指纹一致", "Mod 指紋一致", "Mods match")
+            : UiText.Pick("Mod 指纹不一致", "Mod 指紋不一致", "Mods differ");
+        int w = inner.Width / 3;
+        var left = new Rectangle(inner.X, inner.Y, w, inner.Height);
+        var middle = new Rectangle(inner.X + w, inner.Y, w, inner.Height);
+        var right = new Rectangle(inner.Right - w, inner.Y, w, inner.Height);
+        left.Height /= 2;
+        CoopUiStyle.DrawCenteredText(b, font, CoopUiStyle.ResolveLabel(font, room, session.RoomDisplayCode), left, Color.SaddleBrown);
+        left.Y += left.Height;
+        CoopUiStyle.DrawCenteredText(b, font, CoopUiStyle.SanitizeForFont(font, mode, session.Transport ?? "..."), left, CoopUiStyle.MutedWoodInk);
+        string label = CoopUiStyle.SanitizeForFont(font, action, session.RoomDisplayCode);
+        CoopUiStyle.DrawCenteredText(b, font, CoopUiStyle.TruncateToFit(font, label, w - 8, 0.5f), middle, CoopUiStyle.SuccessGreenInk, 0.82f);
+        CoopUiStyle.DrawPillBadge(b, font, right, badge, "Mods", Color.White,
+            !known ? CoopUiStyle.MutedWoodInk : match ? CoopUiStyle.SuccessGreenInk : CoopUiStyle.WarnAmberInk);
     }
 
     private static void DrawColumnHeader(SpriteBatch b, SpriteFont titleFont, Rectangle panel, string label, string fallback)
@@ -438,7 +535,7 @@ internal sealed class CoopLobbyController
         CoopConfig cfg = _getConfig();
         if (!cfg.EnableLanDiscovery)
         {
-            CoopUiStyle.DrawCenteredText(b, titleFont, CoopUiStyle.ResolveLabel(titleFont, "局域网自动扫描已关闭", "LAN Discovery Disabled"), _lanListArea, CoopUiStyle.MutedWoodInk, 0.78f);
+            CoopUiStyle.DrawCenteredText(b, titleFont, CoopUiStyle.ResolveLabel(titleFont, UiText.Pick("局域网自动扫描已关闭", "區域網路自動掃描已關閉", "LAN discovery is off"), "LAN Discovery Disabled"), _lanListArea, CoopUiStyle.MutedWoodInk, 0.78f);
             return;
         }
 
@@ -451,8 +548,8 @@ internal sealed class CoopLobbyController
         if (_lanRooms.Count == 0)
         {
             string emptyMsg = _scanner.IsScanning
-                ? "正在搜索同局域网的 ReSDW 与 PC 农场…"
-                : "暂未发现附近局域网房间\n可点上方「输入 IP / 域名」直连";
+                ? UiText.Pick("正在搜索同局域网的 ReSDW 与 PC 农场…", "正在搜尋同區域網路的 ReSDW 與 PC 農場…", "Looking for ReSDW and PC farms…")
+                : UiText.Pick("暂未发现附近局域网房间\n可点上方「输入 IP / 域名」直连", "暫未發現附近區域網路房間\n可點上方「輸入 IP / 域名」直連", "No nearby farms found\nEnter an IP or domain to join");
             CoopUiStyle.DrawCenteredText(b, bodyFont, CoopUiStyle.ResolveLabel(bodyFont, emptyMsg, "No LAN farms found"), _lanListArea, CoopUiStyle.MutedWoodInk, 0.80f);
             return;
         }
@@ -485,20 +582,20 @@ internal sealed class CoopLobbyController
             Color badgeInk;
             if (!room.ProtocolCompatible)
             {
-                badgeText = "版本不符";
+                badgeText = UiText.Pick("版本不符", "版本不符", "Version mismatch");
                 badgeBg = new Color(252, 200, 192);
                 badgeInk = CoopUiStyle.DangerRedInk;
             }
             else if (room.IsReSdwHost)
             {
                 bool fpMatch = string.Equals(room.ModFingerprint, localFp, StringComparison.OrdinalIgnoreCase);
-                badgeText = fpMatch ? $"Mod一致 · {room.PingMs}ms" : $"Mod有差异 · {room.PingMs}ms";
+                badgeText = fpMatch ? string.Format(UiText.Pick("Mod一致 · {0}ms", "Mod一致 · {0}ms", "Mods match · {0} ms"), room.PingMs) : string.Format(UiText.Pick("Mod有差异 · {0}ms", "Mod有差異 · {0}ms", "Mods differ · {0} ms"), room.PingMs);
                 badgeBg = fpMatch ? new Color(206, 242, 198) : new Color(255, 226, 172);
                 badgeInk = fpMatch ? CoopUiStyle.SuccessGreenInk : CoopUiStyle.WarnAmberInk;
             }
             else
             {
-                badgeText = localMods == 0 ? $"原版PC · {room.PingMs}ms" : $"PC/原版 · {room.PingMs}ms";
+                badgeText = localMods == 0 ? string.Format(UiText.Pick("原版PC · {0}ms", "原版PC · {0}ms", "Vanilla PC · {0} ms"), room.PingMs) : string.Format(UiText.Pick("PC/原版 · {0}ms", "PC/原版 · {0}ms", "PC/Vanilla · {0} ms"), room.PingMs);
                 badgeBg = new Color(238, 228, 208);
                 badgeInk = CoopUiStyle.WarmWoodInk;
             }
@@ -515,8 +612,8 @@ internal sealed class CoopLobbyController
 
             // Bottom row: Address + Players + Season/Day + Mod Count
             string meta = room.IsReSdwHost
-                ? $"{room.Address}  ·  {room.OnlinePlayers}/{room.MaxPlayers}人  ·  {room.SeasonDay}  ·  {room.ModCount} Mod"
-                : $"{room.Address}  ·  标准协议 {room.ProtocolVersion}";
+                ? string.Format(UiText.Pick("{0}  ·  {1}/{2}人  ·  {3}  ·  {4} Mod", "{0}  ·  {1}/{2}人  ·  {3}  ·  {4} Mod", "{0}  ·  {1}/{2} players  ·  {3}  ·  Mods: {4}"), room.Address, room.OnlinePlayers, room.MaxPlayers, room.SeasonDay, room.ModCount)
+                : string.Format(UiText.Pick("{0}  ·  标准协议 {1}", "{0}  ·  標準協議 {1}", "{0}  ·  Protocol {1}"), room.Address, room.ProtocolVersion);
             Rectangle metaRect = new(textX, inner.Y + inner.Height / 2 + 6, textTotalW, inner.Height / 2 - 8);
             CoopUiStyle.DrawLeftText(b, bodyFont, CoopUiStyle.SanitizeForFont(bodyFont, meta, room.Address), metaRect, CoopUiStyle.MutedWoodInk, 0.76f);
         }
@@ -526,7 +623,7 @@ internal sealed class CoopLobbyController
     {
         if (_savedRooms.Count == 0)
         {
-            CoopUiStyle.DrawCenteredText(b, bodyFont, CoopUiStyle.ResolveLabel(bodyFont, "暂无历史或收藏房间\n点击左上角输入 IP/域名 或粘贴直连", "No saved rooms yet"), _savedListArea, CoopUiStyle.MutedWoodInk, 0.78f);
+            CoopUiStyle.DrawCenteredText(b, bodyFont, CoopUiStyle.ResolveLabel(bodyFont, UiText.Pick("暂无历史或收藏房间\n点击左上角输入 IP/域名 或粘贴直连", "目前沒有歷史或收藏房間\n點選左上角輸入 IP/域名 或貼上直連", "No saved farms yet\nEnter or paste an address to join"), "No saved rooms yet"), _savedListArea, CoopUiStyle.MutedWoodInk, 0.78f);
             return;
         }
 
@@ -545,7 +642,7 @@ internal sealed class CoopLobbyController
 
             string primary = string.IsNullOrWhiteSpace(entry.Remark) ? entry.Address : entry.Remark;
             string secondary = string.IsNullOrWhiteSpace(entry.Remark)
-                ? (entry.IsFavorite ? "已收藏直连" : "最近连接")
+                ? (entry.IsFavorite ? UiText.Pick("已收藏直连", "已收藏直連", "Favorite") : UiText.Pick("最近连接", "最近連線", "Recent"))
                 : entry.Address;
 
             Rectangle pRect = new(inner.X + 4, inner.Y + 2, textW, inner.Height / 2);
@@ -584,14 +681,14 @@ internal sealed class CoopLobbyController
         CoopConfig cfg = _getConfig();
         int vw = Game1.uiViewport.Width;
         int vh = Game1.uiViewport.Height;
-        string text = $"开房端口: {cfg.ValidatedHostPort}";
+        string text = string.Format(UiText.Pick("开房端口: {0}", "開房連接埠: {0}", "Host port: {0}"), cfg.EffectiveHostPort);
         Rectangle pill = new(vw - Math.Max(20, Game1.xEdge) - 248, vh - 68, 232, 50);
-        CoopUiStyle.DrawNativeLabeledButton(b, font, pill, text, $"Port: {cfg.ValidatedHostPort}", new Color(252, 242, 222), CoopUiStyle.WarmWoodInk, pressed: false, 0.80f);
+        CoopUiStyle.DrawNativeLabeledButton(b, font, pill, text, $"Port: {cfg.EffectiveHostPort}", new Color(252, 242, 222), CoopUiStyle.WarmWoodInk, pressed: false, 0.80f);
     }
 
     private void OpenManualAddressInput(CoopGameMenu menu, string defaultText)
     {
-        string title = CoopUiStyle.ResolveLabel(Game1.dialogueFont ?? Game1.smallFont, "输入 IP:端口 或 域名（支持粘贴）", "Enter IP:Port or Domain");
+        string title = CoopUiStyle.ResolveLabel(Game1.dialogueFont ?? Game1.smallFont, UiText.Pick("输入 IP:端口 或 域名（支持粘贴）", "輸入 IP:連接埠 或 域名（支援貼上）", "Enter or paste IP:port or domain"), "Enter IP:Port or Domain");
         TitleTextInputMenu input = new(title, raw =>
         {
             string normalized = CoopRoomStore.NormalizeAddress(raw);
@@ -611,22 +708,23 @@ internal sealed class CoopLobbyController
         string normalized = CoopRoomStore.NormalizeAddress(raw);
         if (string.IsNullOrEmpty(normalized) || normalized.Length > 120)
         {
-            CoopUiStyle.ShowToast("剪贴板暂无有效地址", "已为你打开手动输入框", 2.4, isWarning: true);
+            CoopUiStyle.ShowToast(UiText.Pick("剪贴板暂无有效地址", "剪貼簿目前沒有有效位址", "No valid address on clipboard"), UiText.Pick("已为你打开手动输入框", "已為你開啟手動輸入框", "Enter the address manually"), 2.4, isWarning: true);
             OpenManualAddressInput(menu, string.Empty);
             return;
         }
 
-        CoopUiStyle.ShowToast("正在直连剪贴板地址", normalized, 2.2);
+        CoopUiStyle.ShowToast(UiText.Pick("正在直连剪贴板地址", "正在直連剪貼簿位址", "Joining via clipboard"), normalized, 2.2);
         ConnectToAddress(menu, normalized, remark: null, forceFavorite: null);
     }
 
-    private void ConnectToAddress(CoopGameMenu menu, string rawAddress, string? remark, bool? forceFavorite)
+    private void ConnectToAddress(CoopGameMenu menu, string rawAddress, string? remark, bool? forceFavorite, bool remote = false)
     {
         string normalized = CoopRoomStore.NormalizeAddress(rawAddress);
         if (string.IsNullOrEmpty(normalized))
             return;
 
-        CoopRoomStore.RecordConnection(_getPluginDir(), _savedRooms, normalized, remark, forceFavorite, _monitor);
+        if (!remote)
+            CoopRoomStore.RecordConnection(_getPluginDir(), _savedRooms, normalized, remark, forceFavorite, _monitor);
         OnLeaveLobby();
 
         try
@@ -641,7 +739,7 @@ internal sealed class CoopLobbyController
         catch (Exception ex)
         {
             _monitor.Log($"[MobileCoopEnhancer] Failed to initiate connection to '{normalized}': {ex.Message}", LogLevel.Error);
-            CoopUiStyle.ShowToast("连接初始化失败", ex.Message, 3.2, isWarning: true);
+            CoopUiStyle.ShowToast(UiText.Pick("连接初始化失败", "無法建立連線", "Could not start connection"), ex.Message, 3.2, isWarning: true);
         }
     }
 

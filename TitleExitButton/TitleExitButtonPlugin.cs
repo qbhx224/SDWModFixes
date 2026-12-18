@@ -461,8 +461,8 @@ public sealed class TitleExitButtonPlugin : IMobileFixPlugin
         if (titleFont is null || bodyFont is null)
             return;
 
-        string title = ResolveLabel(titleFont, "确认退出游戏？", "Exit Game?");
-        string subtitle = ResolveLabel(bodyFont, "将安全关闭游戏并返回启动器", "Close the game and return to launcher");
+        string title = ResolveLabel(titleFont, UiText.Pick("确认退出游戏？", "確認離開遊戲？", "Exit game?"), "Exit Game?");
+        string subtitle = ResolveLabel(bodyFont, UiText.Pick("将安全关闭游戏并返回启动器", "將安全關閉遊戲並返回啟動器", "Close the game and return to the launcher"), "Close the game and return to launcher");
 
         Vector2 titleSize = titleFont.MeasureString(title);
         float titleScale = Math.Clamp((DialogBoxBounds.Width - 72f) / MathF.Max(1f, titleSize.X), 0.55f, 0.94f);
@@ -480,8 +480,8 @@ public sealed class TitleExitButtonPlugin : IMobileFixPlugin
         );
         sb.DrawString(bodyFont, subtitle, subPos, new Color(143, 72, 44), 0f, Vector2.Zero, subScale, SpriteEffects.None, 1f);
 
-        DrawDialogButton(sb, bodyFont, titleTex, CancelButtonBounds, Color.White, ResolveLabel(bodyFont, "取消", "Cancel"), Color.SaddleBrown, PressedTarget == 2);
-        DrawDialogButton(sb, bodyFont, titleTex, ConfirmButtonBounds, new Color(245, 178, 168), ResolveLabel(bodyFont, "退出游戏", "Exit"), Color.DarkRed, PressedTarget == 3);
+        DrawDialogButton(sb, bodyFont, titleTex, CancelButtonBounds, Color.White, ResolveLabel(bodyFont, UiText.Pick("取消", "取消", "Cancel"), "Cancel"), Color.SaddleBrown, PressedTarget == 2);
+        DrawDialogButton(sb, bodyFont, titleTex, ConfirmButtonBounds, new Color(245, 178, 168), ResolveLabel(bodyFont, UiText.Pick("退出游戏", "離開遊戲", "Exit"), "Exit"), Color.DarkRed, PressedTarget == 3);
 
         // Native Stardew red X close button at top-right corner
         Rectangle closeRect = DialogCloseBounds;

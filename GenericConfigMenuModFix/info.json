@@ -1,6 +1,16 @@
 {
   "name": "模组设置菜单修复（GMCM）",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "targetModId": "spacechase0.GenericModConfigMenu",
-  "description": "装了 GMCM 模组必开：修复界面遮挡与按钮失灵，解除手机端隐藏快捷键的限制，并提供触屏选键面板可直接改键。"
+  "description": "装了 GMCM 模组必开：修复界面遮挡与按钮失灵，解除手机端隐藏快捷键的限制，并提供触屏选键面板可直接改键。",
+  "i18n": {
+    "zh_Hant": {
+      "name": "模組設定選單修正（GMCM）",
+      "description": "裝了 GMCM 模組必開：修復介面遮擋與按鈕失靈，解除手機版隱藏快速鍵的限制，並提供觸控選鍵面板可直接改鍵。"
+    },
+    "en": {
+      "name": "Generic Mod Config Menu fix (GMCM)",
+      "description": "Required for GMCM. Fixes overlapping controls and unresponsive buttons, shows hidden key bindings and adds a touch-friendly key picker."
+    }
+  }
 }

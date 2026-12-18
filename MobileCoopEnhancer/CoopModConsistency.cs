@@ -28,15 +28,15 @@ internal sealed class ModDiffReport
     {
         if (!PeerHasSmapi)
             return MissingRequiredOnClient.Count > 0
-                ? $"原版端 (缺 {MissingRequiredOnClient.Count} 个 Mod)"
-                : "原版端 · 无需补装 Mod";
+                ? string.Format(UiText.Pick("原版端 (缺 {0} 个 Mod)", "原版端 (缺 {0} 個 Mod)", "Vanilla (missing: {0})"), MissingRequiredOnClient.Count)
+                : UiText.Pick("原版端 · 无需补装 Mod", "原版端 · 無需補裝 Mod", "Vanilla · No mods required");
         if (!HasActionableDiff)
-            return "Mod一致";
+            return UiText.Pick("Mod一致", "Mod一致", "Mods match");
         if (MissingRequiredOnClient.Count > 0 && VersionMismatches.Count > 0)
-            return $"缺 {MissingRequiredOnClient.Count} 个 · {VersionMismatches.Count} 个版本不同";
+            return string.Format(UiText.Pick("缺 {0} 个 · {1} 个版本不同", "缺 {0} 個 · {1} 個版本不同", "Missing: {0} · Versions differ: {1}"), MissingRequiredOnClient.Count, VersionMismatches.Count);
         if (MissingRequiredOnClient.Count > 0)
-            return $"缺 {MissingRequiredOnClient.Count} 个必要 Mod";
-        return $"{VersionMismatches.Count} 个 Mod 版本不同";
+            return string.Format(UiText.Pick("缺 {0} 个必要 Mod", "缺 {0} 個必要 Mod", "Required mods missing: {0}"), MissingRequiredOnClient.Count);
+        return string.Format(UiText.Pick("{0} 个 Mod 版本不同", "{0} 個 Mod 版本不同", "Version mismatches: {0}"), VersionMismatches.Count);
     }
 }
 

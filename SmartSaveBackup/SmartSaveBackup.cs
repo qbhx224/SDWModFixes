@@ -298,12 +298,12 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
                         PublishQuickSave(snap);
                         if (!TryRestoreMorningHold(ref ActiveMorningHoldFolder))
                         {
-                            ShowToast(ToastKind.Error, "即时存档失败", "未能恢复清晨主存档，请查看日志", 3.5);
+                            ShowToast(ToastKind.Error, UiText.Pick("即时存档失败", "即時存檔失敗", "Quicksave failed"), UiText.Pick("未能恢复清晨主存档，请查看日志", "未能恢復清晨主存檔，請查看記錄", "Could not restore morning save. Check the log."), 3.5);
                             return true;
                         }
 
                         string timeText = FormatGameTime(snap.TimeOfDay);
-                        ShowToast(ToastKind.Success, "即时存档完成", $"{timeText} · {snap.LocationDisplayName}", 2.8);
+                        ShowToast(ToastKind.Success, UiText.Pick("即时存档完成", "即時存檔完成", "Quicksave complete"), $"{timeText} · {snap.LocationDisplayName}", 2.8);
                         Monitor.Log($"[SmartSaveBackup] Isolated QuickSave completed: {snap.SaveFolderName} @ {snap.LocationName} ({snap.TileX},{snap.TileY}) {timeText} (morning save preserved).", LogLevel.Info);
                     }
                 }
@@ -316,7 +316,7 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
                 FinishSavingEventIfNeeded();
                 ActiveSaveSnapshot = null;
                 bool restored = TryRestoreMorningHold(ref ActiveMorningHoldFolder);
-                ShowToast(ToastKind.Error, "即时存档失败", restored ? "主存档已恢复，请查看日志" : "未能恢复清晨主存档，请查看日志", 3.5);
+                ShowToast(ToastKind.Error, UiText.Pick("即时存档失败", "即時存檔失敗", "Quicksave failed"), restored ? UiText.Pick("主存档已恢复，请查看日志", "主存檔已恢復，請查看記錄", "Main save restored. Check the log.") : UiText.Pick("未能恢复清晨主存档，请查看日志", "未能恢復清晨主存檔，請查看記錄", "Could not restore morning save. Check the log."), 3.5);
             }
 
             return true;
@@ -347,7 +347,7 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
             if (!TryRestoreMorningHold(ref PendingMorningRestoreFolder))
             {
                 PendingExplicitLoadSnapshot = null;
-                ShowToast(ToastKind.Error, "读取即时存档失败", "未能恢复清晨主存档，请查看日志", 3.5);
+                ShowToast(ToastKind.Error, UiText.Pick("读取即时存档失败", "讀取即時存檔失敗", "Could not load quicksave"), UiText.Pick("未能恢复清晨主存档，请查看日志", "未能恢復清晨主存檔，請查看記錄", "Could not restore morning save. Check the log."), 3.5);
                 return false;
             }
 
@@ -396,10 +396,10 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
 
             bool hasValidQuickSave = TryGetValidQuickSaveForCurrentDay(Constants.SaveFolderName, out QuickSaveSnapshot? existing)
                 && existing is not null;
-            string saveLabel = "即时存档";
+            string saveLabel = UiText.Pick("即时存档", "即時存檔", "Quicksave");
             string loadLabel = hasValidQuickSave
-                ? $"读取即时存档 ({FormatGameTime(existing!.TimeOfDay)})"
-                : "读取即时存档 (暂无)";
+                ? string.Format(UiText.Pick("读取即时存档 ({0})", "讀取即時存檔 ({0})", "Load quicksave ({0})"), FormatGameTime(existing!.TimeOfDay))
+                : UiText.Pick("读取即时存档 (暂无)", "讀取即時存檔 (目前沒有)", "Load quicksave (none)");
 
             OptionsButton btnSave = new(saveLabel, TriggerQuickSaveFromUi);
             OptionsButton btnLoad = new(loadLabel, TriggerLoadBackupFromUi) { enabled = hasValidQuickSave && Context.IsMainPlayer };
@@ -495,26 +495,26 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
         if (ActiveSaveSnapshot is not null || ActiveSaveEnumerator is not null
             || SaveGame.saveInProgress || PendingExplicitLoadSnapshot is not null)
         {
-            ShowToast(ToastKind.Saving, "正在即时存档", "请稍候片刻…", 2.0);
+            ShowToast(ToastKind.Saving, UiText.Pick("正在即时存档", "正在即時存檔", "Saving…"), UiText.Pick("请稍候片刻…", "請稍候片刻…", "Please wait…"), 2.0);
             return;
         }
 
         if (!Context.IsWorldReady || !Context.IsMainPlayer)
         {
-            ShowToast(ToastKind.Error, "无法即时存档", "仅单人或房主在游戏内可用", 2.8);
+            ShowToast(ToastKind.Error, UiText.Pick("无法即时存档", "無法即時存檔", "Cannot quicksave"), UiText.Pick("仅单人或房主在游戏内可用", "僅單人或房主在遊戲內可用", "Only available in single-player or as host"), 2.8);
             return;
         }
 
         if (Game1.eventUp || Game1.CurrentEvent is not null || Game1.currentMinigame is not null || Game1.currentLocation is null)
         {
-            ShowToast(ToastKind.Error, "当前暂不可存档", "剧情或小游戏期间无法即时存档", 2.8);
+            ShowToast(ToastKind.Error, UiText.Pick("当前暂不可存档", "目前暫不可存檔", "Cannot save now"), UiText.Pick("剧情或小游戏期间无法即时存档", "劇情或小遊戲期間無法即時存檔", "Unavailable during events and minigames"), 2.8);
             return;
         }
 
         string? folderName = Constants.SaveFolderName;
         if (string.IsNullOrWhiteSpace(folderName))
         {
-            ShowToast(ToastKind.Error, "无法即时存档", "未检测到当前存档目录", 2.8);
+            ShowToast(ToastKind.Error, UiText.Pick("无法即时存档", "無法即時存檔", "Cannot quicksave"), UiText.Pick("未检测到当前存档目录", "未偵測到目前存檔目錄", "Save folder not found"), 2.8);
             return;
         }
 
@@ -525,7 +525,7 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
                 || !TryRestoreMorningHold(ref PendingMorningRestoreFolder)
                 || !PreserveMorningSaveToHold(folderName))
             {
-                ShowToast(ToastKind.Error, "即时存档已取消", "未能安全保留清晨主存档", 3.0);
+                ShowToast(ToastKind.Error, UiText.Pick("即时存档已取消", "即時存檔已取消", "Quicksave canceled"), UiText.Pick("未能安全保留清晨主存档", "未能安全保留清晨主存檔", "Could not preserve the morning save"), 3.0);
                 return;
             }
             ActiveMorningHoldFolder = folderName;
@@ -559,7 +559,7 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
             };
 
             Game1.playSound("bigSelect");
-            ShowToast(ToastKind.Saving, "正在即时存档", $"{FormatGameTime(Game1.timeOfDay)} · {locDisplay}", 15.0);
+            ShowToast(ToastKind.Saving, UiText.Pick("正在即时存档", "正在即時存檔", "Saving…"), $"{FormatGameTime(Game1.timeOfDay)} · {locDisplay}", 15.0);
 
             RaiseSmapiSaveEvent(isBeforeSave: true);
             SavingEventRaised = true;
@@ -573,7 +573,7 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
             FinishSavingEventIfNeeded();
             ActiveSaveSnapshot = null;
             bool restored = TryRestoreMorningHold(ref ActiveMorningHoldFolder);
-            ShowToast(ToastKind.Error, "即时存档失败", restored ? "请查看日志" : "未能恢复清晨主存档，请查看日志", 3.2);
+            ShowToast(ToastKind.Error, UiText.Pick("即时存档失败", "即時存檔失敗", "Quicksave failed"), restored ? UiText.Pick("请查看日志", "請查看記錄", "Check the log") : UiText.Pick("未能恢复清晨主存档，请查看日志", "未能恢復清晨主存檔，請查看記錄", "Could not restore morning save. Check the log."), 3.2);
         }
     }
 
@@ -584,14 +584,14 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
             || !TryGetValidQuickSaveForCurrentDay(folderName, out QuickSaveSnapshot? snap)
             || snap is null)
         {
-            ShowToast(ToastKind.Error, "暂无可用即时存档", "请先点击「即时存档」创建当日备份点", 2.8);
+            ShowToast(ToastKind.Error, UiText.Pick("暂无可用即时存档", "目前沒有可用即時存檔", "No quicksave available"), UiText.Pick("请先点击「即时存档」创建当日备份点", "請先點選「即時存檔」建立當日備份點", "Use Quicksave to create a restore point today"), 2.8);
             return;
         }
 
         if (!Context.IsMainPlayer || SaveGame.saveInProgress || ActiveSaveSnapshot is not null
             || ActiveSaveEnumerator is not null || PendingExplicitLoadSnapshot is not null)
         {
-            ShowToast(ToastKind.Error, "当前无法读取", "请等待当前操作完成后再试", 2.5);
+            ShowToast(ToastKind.Error, UiText.Pick("当前无法读取", "目前無法讀取", "Cannot load now"), UiText.Pick("请等待当前操作完成后再试", "請等待目前操作完成後再試", "Wait for the current operation to finish"), 2.5);
             return;
         }
 
@@ -603,7 +603,7 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
                 || !TryRestoreMorningHold(ref PendingMorningRestoreFolder)
                 || !PreserveMorningSaveToHold(folderName))
             {
-                ShowToast(ToastKind.Error, "读取失败", "未能安全保留清晨主存档", 3.0);
+                ShowToast(ToastKind.Error, UiText.Pick("读取失败", "讀取失敗", "Load failed"), UiText.Pick("未能安全保留清晨主存档", "未能安全保留清晨主存檔", "Could not preserve the morning save"), 3.0);
                 return;
             }
 
@@ -625,7 +625,7 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
             }
             catch
             {
-                Game1.loadingMessage = "正在加载";
+                Game1.loadingMessage = UiText.Pick("正在加载", "正在載入", "Loading…");
             }
 
             Monitor.Log($"[SmartSaveBackup] Explicitly loading isolated QuickSave '{folderName}' via seamless silent reload ({FormatGameTime(snap.TimeOfDay)} @ {snap.LocationName}).", LogLevel.Info);
@@ -646,7 +646,7 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
             WaitingForWorldReload = false;
             IsSilentQuickLoading = false;
             bool restored = TryRestoreMorningHold(ref PendingMorningRestoreFolder);
-            ShowToast(ToastKind.Error, "读取即时存档失败", restored ? "请查看日志" : "未能恢复清晨主存档，请查看日志", 3.2);
+            ShowToast(ToastKind.Error, UiText.Pick("读取即时存档失败", "讀取即時存檔失敗", "Could not load quicksave"), restored ? UiText.Pick("请查看日志", "請查看記錄", "Check the log") : UiText.Pick("未能恢复清晨主存档，请查看日志", "未能恢復清晨主存檔，請查看記錄", "Could not restore morning save. Check the log."), 3.2);
         }
     }
 
@@ -687,7 +687,7 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
 
             string timeText = FormatGameTime(snap.TimeOfDay);
             string locDisplay = string.IsNullOrWhiteSpace(snap.LocationDisplayName) ? snap.LocationName : snap.LocationDisplayName;
-            ShowToast(ToastKind.Success, "已读取即时存档", $"{timeText} · {locDisplay}", 3.0);
+            ShowToast(ToastKind.Success, UiText.Pick("已读取即时存档", "已讀取即時存檔", "Quicksave loaded"), $"{timeText} · {locDisplay}", 3.0);
             Monitor.Log($"[SmartSaveBackup] Restored explicit QuickSave state: {snap.LocationName} ({snap.TileX},{snap.TileY}) @ {timeText}.", LogLevel.Info);
         }
         catch (Exception ex)

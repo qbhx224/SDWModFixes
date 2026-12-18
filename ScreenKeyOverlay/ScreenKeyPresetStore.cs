@@ -128,7 +128,7 @@ internal static class ScreenKeyPresetStore
             {
                 SchemaVersion = 1,
                 Id = "profile-vanilla",
-                Name = "原版无模组",
+                Name = UiText.Pick("原版无模组", "原版無模組", "Vanilla"),
                 Buttons = []
             };
         }
@@ -295,7 +295,7 @@ internal static class ScreenKeyPresetStore
         new ScreenKeyButtonSpec
         {
             Id = "builtin-emote",
-            Label = "表情",
+            Label = UiText.Pick("表情", "表情", "Emote"),
             Keys = ["Y"],
             Mode = ScreenKeyButtonMode.Tap,
             OnlyWhenModLoaded = false,
@@ -308,7 +308,7 @@ internal static class ScreenKeyPresetStore
         new ScreenKeyButtonSpec
         {
             Id = "builtin-smapi-cmd",
-            Label = "命令",
+            Label = UiText.Pick("命令", "指令", "Command"),
             Keys = [SmapiCommandKeyToken],
             Mode = ScreenKeyButtonMode.Tap,
             OnlyWhenModLoaded = false,
@@ -325,9 +325,9 @@ internal static class ScreenKeyPresetStore
         {
             SchemaVersion = 1,
             Id = DefaultPresetId,
-            Name = "默认方案（全部模组）",
+            Name = UiText.Pick("默认方案（全部模组）", "預設方案（全部模組）", "Default (all mods)"),
             Author = "ReSDW",
-            Description = "默认内置「表情」与「SMAPI 命令」按钮；可在启动器「屏幕快捷键」页一键扫描已安装模组的快捷键并按需勾选添加。",
+            Description = UiText.Pick("默认内置「表情」与「SMAPI 命令」按钮；可在启动器「屏幕快捷键」页一键扫描已安装模组的快捷键并按需勾选添加。", "預設內建「表情」與「SMAPI 指令」按鈕；可在啟動器「螢幕快速鍵」頁一鍵掃描已安裝模組的快速鍵並按需勾選添加。", "Includes Emote and SMAPI Command. Scan installed mod shortcuts in the launcher’s On-screen Keys page to add more."),
             TargetMods = [],
             Buttons = CreateStarterButtons(),
             StarterButtonsSeeded = true

@@ -1,6 +1,16 @@
 {
   "name": "镰刀收割修复（Harvest With Scythe）",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "targetModId": "bcmpinc.HarvestWithScythe",
-  "description": "装了「镰刀收割（Harvest With Scythe）」建议开启：修复安卓版采集交互字节码偏移导致的启动红字报错，让镰刀收割与采集判定完整生效。"
+  "description": "装了「镰刀收割（Harvest With Scythe）」建议开启：修复安卓版采集交互字节码偏移导致的启动红字报错，让镰刀收割与采集判定完整生效。",
+  "i18n": {
+    "zh_Hant": {
+      "name": "鐮刀收割修正（Harvest With Scythe）",
+      "description": "裝了「鐮刀收割（Harvest With Scythe）」建議開啟：修復 Android 版採集互動位元組碼偏移導致的啟動錯誤，讓鐮刀收割與採集判定完整生效。"
+    },
+    "en": {
+      "name": "Harvest With Scythe fix",
+      "description": "Recommended for Harvest With Scythe. Fixes Android startup errors caused by differences in gathering code and restores harvesting and gathering checks."
+    }
+  }
 }

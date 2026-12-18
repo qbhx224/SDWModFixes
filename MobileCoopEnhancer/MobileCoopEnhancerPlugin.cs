@@ -170,7 +170,7 @@ public sealed class MobileCoopEnhancerPlugin : IMobileFixPlugin
                 harmony.Patch(cleanupMp, postfix: new HarmonyMethod(typeof(MobileCoopEnhancerPlugin), nameof(Postfix_SMultiplayer_Cleanup)));
         });
 
-        Monitor.Log($"[MobileCoopEnhancer] Active (enabled={Config.Enabled}, lan={Config.EnableLanDiscovery}, port={Config.ValidatedHostPort}, mismatchPolicy={Config.ParsedMismatchPolicy}).");
+        Monitor.Log($"[MobileCoopEnhancer] Active (enabled={Config.Enabled}, lan={Config.EnableLanDiscovery}, port={Config.EffectiveHostPort}, mismatchPolicy={Config.ParsedMismatchPolicy}).");
     }
 
     private static void TryPatch(Harmony _, string tag, Action patchAction)
@@ -224,12 +224,12 @@ public sealed class MobileCoopEnhancerPlugin : IMobileFixPlugin
             if (Config.ShowHostBannerOnStart && Game1.IsServer && Game1.multiplayerMode == 2 && !HostBannerShownForSession)
             {
                 HostBannerShownForSession = true;
-                int port = Config.ValidatedHostPort;
+                int port = Config.EffectiveHostPort;
                 LocalEndpointInfo? primary = NetworkAddressHelper.GetPrimaryEndpoint(port);
                 string sub = primary is not null
-                    ? $"{primary.CategoryLabel}: {primary.DisplayAddress}（选项页可复制）"
-                    : $"端口 {port} 已就绪（选项页可查看联机信息）";
-                CoopUiStyle.ShowToast("联机房间已开启", sub, 4.8);
+                    ? string.Format(UiText.Pick("{0}: {1}（选项页可复制）", "{0}: {1}（選項頁可複製）", "{0}: {1} (copy in Options)"), primary.CategoryLabel, primary.DisplayAddress)
+                    : string.Format(UiText.Pick("端口 {0} 已就绪（选项页可查看联机信息）", "連接埠 {0} 已就緒（選項頁可查看連線資訊）", "Port {0} ready (see Options for details)"), port);
+                CoopUiStyle.ShowToast(UiText.Pick("联机房间已开启", "連線房間已開啟", "Farm open to friends"), sub, 4.8);
             }
         }
         else if (!worldReady && WasWorldReady)
@@ -296,7 +296,8 @@ public sealed class MobileCoopEnhancerPlugin : IMobileFixPlugin
         if (!Config.Enabled)
             return true;
 
-        int port = Config.ValidatedHostPort;
+        var remote = Config.Remote;
+        int port = remote is { Role: "host" } ? remote.Endpoint.Port : Config.ValidatedHostPort;
         try
         {
             Monitor.Log($"[MobileCoopEnhancer] Starting Lidgren LAN server on UDP port {port} (1MB send/recv buffers)...", LogLevel.Info);
@@ -321,7 +322,12 @@ public sealed class MobileCoopEnhancerPlugin : IMobileFixPlugin
         {
             Monitor.Log($"[MobileCoopEnhancer] Port {port} bind failed ({ex.Message}), falling back to vanilla initialize.", LogLevel.Warn);
             if (port != CoopLanProtocol.DefaultPort)
-                CoopUiStyle.ShowToast($"端口 {port} 占用", "已自动回退至默认端口 24642", 3.5, isWarning: true);
+                CoopUiStyle.ShowToast(string.Format(UiText.Pick("端口 {0} 占用", "連接埠 {0} 占用", "Port {0} in use"), port),
+                    remote is { Role: "host" }
+                        ? UiText.Pick("已回退至 24642，邀请端口可能不匹配。请在启动器重建房间。",
+                            "已回退至 24642，邀請連接埠可能不符。請在啟動器重建房間。",
+                            "Using 24642. The invite port may differ. Recreate the room in the launcher.")
+                        : UiText.Pick("已自动回退至默认端口 24642", "已自動回退至預設連接埠 24642", "Using default port 24642"), 6.0, isWarning: true);
             return true;
         }
     }
@@ -345,7 +351,8 @@ public sealed class MobileCoopEnhancerPlugin : IMobileFixPlugin
 
     private static bool Prefix_LidgrenServer_SendVersionInfo(LidgrenServer __instance, NetIncomingMessage __0)
     {
-        if (!Config.Enabled || !Config.EnableLanDiscovery)
+        if (!Config.Enabled || (!Config.EnableLanDiscovery &&
+            (Config.Remote is not { Role: "host" } || __0?.SenderEndPoint?.Address.Equals(System.Net.IPAddress.Loopback) != true)))
             return true;
 
         try
@@ -435,12 +442,12 @@ public sealed class MobileCoopEnhancerPlugin : IMobileFixPlugin
                 {
                     tb.Text = textToPaste;
                     Game1.playSound("coin");
-                    CoopUiStyle.ShowToast("已粘贴地址", textToPaste, 1.8);
+                    CoopUiStyle.ShowToast(UiText.Pick("已粘贴地址", "已貼上位址", "Address pasted"), textToPaste, 1.8);
                 }
                 else
                 {
                     Game1.playSound("cancel");
-                    CoopUiStyle.ShowToast("剪贴板为空", "请先复制房主的 IP:端口 或域名", 2.0, isWarning: true);
+                    CoopUiStyle.ShowToast(UiText.Pick("剪贴板为空", "剪貼簿為空", "Clipboard empty"), UiText.Pick("请先复制房主的 IP:端口 或域名", "請先複製房主的 IP:連接埠 或域名", "Copy the host IP:port or domain first"), 2.0, isWarning: true);
                 }
                 return false;
             }
@@ -468,24 +475,24 @@ public sealed class MobileCoopEnhancerPlugin : IMobileFixPlugin
             string label;
             if (isHost)
             {
-                int port = Config.ValidatedHostPort;
+                int port = Config.EffectiveHostPort;
                 LocalEndpointInfo? primary = NetworkAddressHelper.GetPrimaryEndpoint(port);
                 label = primary is not null
-                    ? $"房间联机信息 ({primary.DisplayAddress})"
-                    : $"房间联机信息 (端口 {port})";
+                    ? string.Format(UiText.Pick("房间联机信息 ({0})", "房間連線資訊 ({0})", "Co-op info ({0})"), primary.DisplayAddress)
+                    : string.Format(UiText.Pick("房间联机信息 (端口 {0})", "房間連線資訊 (連接埠 {0})", "Co-op info (port {0})"), port);
             }
             else
             {
                 int pingMs = GetClientPingToHostMs();
                 label = pingMs > 0
-                    ? $"房间联机信息 (延迟 {pingMs}ms)"
-                    : "房间联机信息 (客机联机)";
+                    ? string.Format(UiText.Pick("房间联机信息 (延迟 {0}ms)", "房間連線資訊 (延遲 {0}ms)", "Co-op info ({0} ms)"), pingMs)
+                    : UiText.Pick("房间联机信息 (客机联机)", "房間連線資訊 (用戶端連線)", "Co-op info (guest)");
             }
 
             OptionsButton btn = new(label, () =>
             {
                 try { OptionsPageCloseMethod?.Invoke(__instance, null); } catch { }
-                Game1.activeClickableMenu = new CoopHostInfoMenu(isHost, Config.ValidatedHostPort, Config.ParsedMismatchPolicy);
+                Game1.activeClickableMenu = new CoopHostInfoMenu(isHost, Config.EffectiveHostPort, Config.ParsedMismatchPolicy);
             });
 
             // Insert near the top of OptionsPage right below QuickSave/Backup buttons for immediate discoverability
@@ -615,11 +622,11 @@ public sealed class MobileCoopEnhancerPlugin : IMobileFixPlugin
                     Monitor.Log($"[MobileCoopEnhancer] Strict mode rejecting farmhand {peer.PlayerID}: missing {report.MissingRequiredOnClient.Count} required mod(s).", LogLevel.Warn);
                     try { Game1.server?.kick(peer.PlayerID); } catch { }
                     CoopModConsistency.RemovePeerReport(peer.PlayerID);
-                    CoopUiStyle.ShowToast("严格模式已拦截客机", $"对方缺少 {report.MissingRequiredOnClient.Count} 个必要 Mod", 4.0, isWarning: true);
+                    CoopUiStyle.ShowToast(UiText.Pick("严格模式已拦截客机", "嚴格模式已攔截用戶端", "Guest blocked by strict mode"), string.Format(UiText.Pick("对方缺少 {0} 个必要 Mod", "對方缺少 {0} 個必要 Mod", "Required mods missing: {0}"), report.MissingRequiredOnClient.Count), 4.0, isWarning: true);
                 }
                 else if (policy == ModMismatchPolicy.Warn && report.HasActionableDiff)
                 {
-                    CoopUiStyle.ShowToast("客机 Mod 存在差异", report.ShortSummary(), 3.6, isWarning: true);
+                    CoopUiStyle.ShowToast(UiText.Pick("客机 Mod 存在差异", "用戶端 Mod 存在差異", "Guest mods differ"), report.ShortSummary(), 3.6, isWarning: true);
                 }
             }
             else if (!Context.IsMainPlayer && peer.IsHost)

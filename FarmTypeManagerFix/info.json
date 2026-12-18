@@ -1,6 +1,16 @@
 {
   "name": "刷怪与采集修复（FTM）",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "targetModId": "Esca.FarmTypeManager",
-  "description": "装了 FTM（常见于 SVE 等大扩展）建议开启：修复扩展地图里刷怪、矿石和采集点报错的问题，单人游玩减轻怪物寻路卡顿，并跳过未变更配置的重复写盘。"
+  "description": "装了 FTM（常见于 SVE 等大扩展）建议开启：修复扩展地图里刷怪、矿石和采集点报错的问题，单人游玩减轻怪物寻路卡顿，并跳过未变更配置的重复写盘。",
+  "i18n": {
+    "zh_Hant": {
+      "name": "生怪與採集修正（FTM）",
+      "description": "裝了 FTM（常見於 SVE 等大擴展）建議開啟：修復擴展地圖裡生成怪物、礦石和採集點出錯的問題，單人遊玩減輕怪物尋路卡頓，並跳過重複寫入未變更的設定。"
+    },
+    "en": {
+      "name": "Farm Type Manager fix (FTM)",
+      "description": "Recommended for Farm Type Manager, including expansions like SVE. Fixes monster, ore and forage spawns on custom maps, reduces single-player pathfinding lag and skips unnecessary configuration writes."
+    }
+  }
 }

@@ -41,7 +41,7 @@ internal sealed class GmcmTouchKeyPicker
         new(SButton.D1, "1"), new(SButton.D2, "2"), new(SButton.D3, "3"), new(SButton.D4, "4"),
         new(SButton.D5, "5"), new(SButton.D6, "6"), new(SButton.D7, "7"), new(SButton.D8, "8"),
         new(SButton.D9, "9"), new(SButton.D0, "0"),
-        new(SButton.Tab, "Tab"), new(SButton.Space, "空格"), new(SButton.Back, "退格"), new(SButton.Enter, "回车"),
+        new(SButton.Tab, "Tab"), new(SButton.Space, UiText.Pick("空格", "空白鍵", "Space")), new(SButton.Back, UiText.Pick("退格", "退格鍵", "Back")), new(SButton.Enter, UiText.Pick("回车", "Enter", "Enter")),
         new(SButton.OemTilde, "~"), new(SButton.OemMinus, "-"), new(SButton.OemPlus, "+"),
         new(SButton.Insert, "Ins"), new(SButton.Delete, "Del"), new(SButton.Home, "Home"),
         new(SButton.End, "End"), new(SButton.PageUp, "PgUp"), new(SButton.PageDown, "PgDn"),
@@ -87,7 +87,7 @@ internal sealed class GmcmTouchKeyPicker
         Action<List<Keybind>> commitAndClose,
         Action cancelAndClose)
     {
-        _optionName = string.IsNullOrWhiteSpace(optionName) ? "快捷键" : optionName.Trim();
+        _optionName = string.IsNullOrWhiteSpace(optionName) ? UiText.Pick("快捷键", "快速鍵", "Hotkey") : optionName.Trim();
         _singleButtonOnly = singleButtonOnly;
         _commitAndClose = commitAndClose;
         _cancelAndClose = cancelAndClose;
@@ -169,7 +169,7 @@ internal sealed class GmcmTouchKeyPicker
     {
         SButton[] buttons = BuildSelectedButtons();
         if (buttons.Length == 0)
-            return "(无)";
+            return UiText.Pick("(无)", "(無)", "(None)");
 
         string[] parts = new string[buttons.Length];
         for (int i = 0; i < buttons.Length; i++)
@@ -419,15 +419,15 @@ internal sealed class GmcmTouchKeyPicker
             return;
 
         // Header title + live key preview pill
-        string titleText = ResolveLabel(titleFont, $"选择按键：{_optionName}", $"Key: {_optionName}");
+        string titleText = ResolveLabel(titleFont, string.Format(UiText.Pick("选择按键：{0}", "選擇按鍵：{0}", "Choose key: {0}"), _optionName), $"Key: {_optionName}");
         DrawLeftText(b, titleFont, titleText, new Rectangle(_panel.X + 28, _panel.Y + 20, _previewPill.X - _panel.X - 40, 44), WarmInk, 0.86f);
 
         string preview = FormatSelectionPreview();
         bool hasKey = _selectedKey != SButton.None || (!_singleButtonOnly && (_modCtrl || _modShift || _modAlt));
-        DrawFlatButton(b, bodyFont, _previewPill, ResolveLabel(bodyFont, $"当前: {preview}", preview), hasKey ? CardSelectedBg : CardBg, hasKey ? GreenInk : MutedInk, 0.80f);
+        DrawFlatButton(b, bodyFont, _previewPill, ResolveLabel(bodyFont, string.Format(UiText.Pick("当前: {0}", "目前: {0}", "Current: {0}"), preview), preview), hasKey ? CardSelectedBg : CardBg, hasKey ? GreenInk : MutedInk, 0.80f);
 
         // Tabs
-        string[] tabLabels = ["字母 A-Z", "功能 F1-F12", "数字与常用"];
+        string[] tabLabels = [UiText.Pick("字母 A-Z", "字母 A-Z", "Letters A-Z"), UiText.Pick("功能 F1-F12", "功能 F1-F12", "F1-F12"), UiText.Pick("数字与常用", "數字與常用", "More keys")];
         string[] tabFallbacks = ["A-Z", "F1-F12", "0-9 & Keys"];
         for (int i = 0; i < 3; i++)
         {
@@ -453,9 +453,9 @@ internal sealed class GmcmTouchKeyPicker
         }
 
         // Bottom actions
-        DrawFlatButton(b, bodyFont, _clearBtn, ResolveLabel(bodyFont, "清空绑定", "Clear"), new Color(255, 224, 210), RedInk, 0.82f);
-        DrawFlatButton(b, bodyFont, _cancelBtn, ResolveLabel(bodyFont, "取消", "Cancel"), CardBg, WarmInk, 0.84f);
-        DrawFlatButton(b, bodyFont, _okBtn, ResolveLabel(bodyFont, "确定", "OK"), CardSelectedBg, GreenInk, 0.86f);
+        DrawFlatButton(b, bodyFont, _clearBtn, ResolveLabel(bodyFont, UiText.Pick("清空绑定", "解除綁定", "Clear"), "Clear"), new Color(255, 224, 210), RedInk, 0.82f);
+        DrawFlatButton(b, bodyFont, _cancelBtn, ResolveLabel(bodyFont, UiText.Pick("取消", "取消", "Cancel"), "Cancel"), CardBg, WarmInk, 0.84f);
+        DrawFlatButton(b, bodyFont, _okBtn, ResolveLabel(bodyFont, UiText.Pick("确定", "確定", "OK"), "OK"), CardSelectedBg, GreenInk, 0.86f);
     }
 
     private static void DrawFlatButton(SpriteBatch b, SpriteFont font, Rectangle rect, string text, Color fill, Color ink, float maxScale)

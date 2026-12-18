@@ -155,7 +155,7 @@ internal static class ScreenKeyGmcmBridge
                     keybindOrdinal++;
 
                     if (string.IsNullOrWhiteSpace(displayName))
-                        displayName = IsRandomGuidHex(rawFieldId) ? $"按键 {keybindOrdinal}" : rawFieldId;
+                        displayName = IsRandomGuidHex(rawFieldId) ? string.Format(UiText.Pick("按键 {0}", "按鍵 {0}", "Key {0}"), keybindOrdinal) : rawFieldId;
 
                     doc.Entries.Add(new DiscoveredHotkeyEntry
                     {
