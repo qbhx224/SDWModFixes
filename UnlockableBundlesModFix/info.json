@@ -1,6 +1,6 @@
 {
   "name": "自定义献祭包修复（Unlockable Bundles）",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "targetModId": "DeLiXx.UnlockableBundles",
   "description": "装了自定义献祭包模组必开：修复手机端打开献祭包后，背包格子和整理按钮显示错乱的问题。",
   "i18n": {

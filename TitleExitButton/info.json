@@ -1,6 +1,6 @@
 {
   "name": "主界面退出按钮",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "在游戏开始界面的右下角加一个退出按钮，点一下就能干净关闭游戏并回到启动器，不用强杀后台。",
   "hotReload": true,
   "configEditor": "schema",

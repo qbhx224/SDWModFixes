@@ -1,6 +1,6 @@
 {
   "name": "LookupAnything 手机适配",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "targetModId": "Pathoschild.LookupAnything",
   "description": "修正 LookupAnything 模组的手机搜索键盘和页面裁剪，支持上下滑动、按查询键后点选目标，以及在地图上原地长按查询。",
   "hotReload": false,

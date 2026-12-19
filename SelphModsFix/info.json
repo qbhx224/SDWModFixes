@@ -1,6 +1,6 @@
 {
   "name": "额外机器与动物配置修复（ExtraMachineConfig / ExtraAnimalConfig）",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "targetModId": "selph.ExtraMachineConfig",
   "targetModIds": [
     "selph.ExtraMachineConfig",

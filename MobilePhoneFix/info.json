@@ -1,6 +1,6 @@
 {
   "name": "手机模组适配",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "targetModId": "aedenthorn.MobilePhone",
   "description": "将手机图标停靠在任务按钮左侧，固定手机界面尺寸，并修正地图缩放后的点击和拖动。",
   "hotReload": false,
