@@ -18,9 +18,9 @@
 
 ---
 
-## 全部 19 项兼容性补丁清单
+## 全部 20 项兼容性补丁清单
 
-19 个补丁均提供简体中文、繁體中文和 English 说明。其中 8 个提供配置表单，屏幕快捷键使用专用编辑器，其余 10 个无需配置表单（详见各目录 `info.json`）。
+20 个补丁均提供简体中文、繁體中文和 English 说明。其中 8 个提供配置表单，屏幕快捷键使用专用编辑器，其余 11 个无需配置表单（详见各目录 `info.json`）。
 
 | 插件 ID | 展示名称 | 当前版本 | 功能说明 |
 |---|---|---|---|
@@ -43,6 +43,7 @@
 | `MobilePhoneFix` | 手机模组适配 | `1.0.2` | 将手机图标停靠在任务按钮左侧，固定界面尺寸并修正地图缩放后的点击与拖动判定。 |
 | `HarvestWithScytheFix` | 镰刀收割修复（Harvest With Scythe） | `2.0.2` | 修复安卓版采集交互字节码偏移导致的启动报错，使镰刀收割与采集判定正常生效。 |
 | `SelphModsFix` | 额外机器与动物配置修复 | `1.0.2` | 修复安卓版合成页与畜棚交互字节码差异导致的报错，适配 `ExtraMachineConfig` 与 `ExtraAnimalConfig`。 |
+| `CustomMuseumFrameworkFix` | 自定义博物馆框架修复（CMF） | `1.0.0` | 修复手机版博物馆与失落之书界面字节码差异，适配 `Custom Museum Framework`（`Spiderbuttons.CMF`）。 |
 
 > 公共依赖库：`SDWModFixes.Shared.dll`（`Shared/`，当前 `2.0.3`）存放于 `ModFixes/` 根目录，由启动器自动同步，供各补丁共享辅助逻辑。
 

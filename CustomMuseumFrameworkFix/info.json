@@ -1,0 +1,19 @@
+{
+  "name": "Custom Museum Framework 修复",
+  "version": "1.0.0",
+  "targetModId": "Spiderbuttons.CMF",
+  "targetModIds": [
+    "Spiderbuttons.CMF"
+  ],
+  "description": "装了「Custom Museum Framework」建议开启：修复其 PC 端 ItemGrabMenu / MuseumMenu Transpiler 在安卓版星露谷因 IL 差异生成非法 ldloc.s 指令导致模组启动崩溃的问题，并在安卓端保留自定义失落之书拾取逻辑。",
+  "i18n": {
+    "zh_Hant": {
+      "name": "Custom Museum Framework 修正",
+      "description": "裝了「Custom Museum Framework」建議開啟：修復其 PC 端 ItemGrabMenu / MuseumMenu Transpiler 在 Android 版星露谷因 IL 差異產生非法 ldloc.s 指令導致模組啟動當機的問題，並在 Android 端保留自訂失落之書拾取邏輯。"
+    },
+    "en": {
+      "name": "Custom Museum Framework fix",
+      "description": "Recommended for Custom Museum Framework. Prevents startup crashes from PC-specific ItemGrabMenu / MuseumMenu Harmony transpilers on Android while preserving custom lost book pickup behavior."
+    }
+  }
+}

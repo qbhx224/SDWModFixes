@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Custom Museum Framework 安卓兼容修复</Description>
+    <AssemblyName>CustomMuseumFrameworkFix</AssemblyName>
+  </PropertyGroup>
+</Project>
