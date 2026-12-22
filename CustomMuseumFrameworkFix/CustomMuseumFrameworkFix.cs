@@ -99,6 +99,43 @@ public sealed class CustomMuseumFrameworkFix : IMobileFixPlugin
                 }
             }
         }
+
+        Type? descriptionPatches = asm.GetType("CustomMuseumFramework.Patches.DescriptionPatches");
+        if (descriptionPatches != null)
+        {
+            MethodInfo? descPostfix = AccessTools.Method(descriptionPatches, "Postfix");
+            if (descPostfix != null)
+            {
+                harmony.Patch(
+                    descPostfix,
+                    transpiler: new HarmonyMethod(typeof(CustomMuseumFrameworkFix), nameof(DescriptionPatches_Postfix_Transpiler)));
+                monitor.Log("[CustomMuseumFrameworkFix] Patched DescriptionPatches.Postfix to include BindingFlags.Public for Item.getDescriptionWidth().", LogLevel.Trace);
+            }
+        }
+    }
+
+    private static IEnumerable<CodeInstruction> DescriptionPatches_Postfix_Transpiler(IEnumerable<CodeInstruction> instructions)
+    {
+        const int nonPublicInstance = (int)(BindingFlags.Instance | BindingFlags.NonPublic);
+        const sbyte allInstance = (sbyte)(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+        List<CodeInstruction> codes = new(instructions);
+        for (int i = 0; i < codes.Count; i++)
+        {
+            if (codes[i].opcode == OpCodes.Ldstr && codes[i].operand is string s && s == "getDescriptionWidth")
+            {
+                for (int j = i + 1; j < Math.Min(i + 4, codes.Count); j++)
+                {
+                    if (codes[j].LoadsConstant(nonPublicInstance))
+                    {
+                        codes[j].opcode = OpCodes.Ldc_I4_S;
+                        codes[j].operand = allInstance;
+                        break;
+                    }
+                }
+            }
+        }
+        return codes;
     }
 
     private static bool BypassInvalidTranspiler_Prefix(

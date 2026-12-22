@@ -1,19 +1,19 @@
 {
   "name": "Custom Museum Framework 修复",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "targetModId": "Spiderbuttons.CMF",
   "targetModIds": [
     "Spiderbuttons.CMF"
   ],
-  "description": "装了「Custom Museum Framework」建议开启：修复其 PC 端 ItemGrabMenu / MuseumMenu Transpiler 在安卓版星露谷因 IL 差异生成非法 ldloc.s 指令导致模组启动崩溃的问题，并在安卓端保留自定义失落之书拾取逻辑。",
+  "description": "装了「Custom Museum Framework」建议开启：修复其 PC 端 ItemGrabMenu / MuseumMenu Transpiler 启动崩溃、保留自定义失落之书拾取逻辑，并修复安卓端 Item.getDescriptionWidth() 可见性差异导致的商店物品描述空引用刷屏。",
   "i18n": {
     "zh_Hant": {
       "name": "Custom Museum Framework 修正",
-      "description": "裝了「Custom Museum Framework」建議開啟：修復其 PC 端 ItemGrabMenu / MuseumMenu Transpiler 在 Android 版星露谷因 IL 差異產生非法 ldloc.s 指令導致模組啟動當機的問題，並在 Android 端保留自訂失落之書拾取邏輯。"
+      "description": "裝了「Custom Museum Framework」建議開啟：修復其 PC 端 ItemGrabMenu / MuseumMenu Transpiler 啟動當機、保留自訂失落之書拾取邏輯，並修復 Android 端 Item.getDescriptionWidth() 可見性差異導致的商店物品描述空引用洗頻。"
     },
     "en": {
       "name": "Custom Museum Framework fix",
-      "description": "Recommended for Custom Museum Framework. Prevents startup crashes from PC-specific ItemGrabMenu / MuseumMenu Harmony transpilers on Android while preserving custom lost book pickup behavior."
+      "description": "Recommended for Custom Museum Framework. Prevents startup crashes from PC-specific ItemGrabMenu / MuseumMenu transpilers on Android, preserves custom lost book pickup behavior, and fixes Item.getDescriptionWidth() reflection NullReferenceException in shops."
     }
   }
 }
