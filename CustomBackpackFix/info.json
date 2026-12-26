@@ -1,0 +1,20 @@
+{
+  "name": "自定义背包框架手机适配（Custom Backpack Framework）",
+  "version": "1.0.0",
+  "targetModId": "platinummyr.CustomBackpackFramework",
+  "targetModIds": [
+    "platinummyr.CustomBackpackFramework"
+  ],
+  "description": "装了「自定义背包框架（Custom Backpack Framework）」及其扩展背包内容包（如 Pack Collection）建议开启：修复安卓端 InventoryMenu 构造函数与皮埃尔商店绘制崩溃，提供原生像素风触控上下翻页与页码显示，在背包、箱子、商店等界面无缝访问超过 36 格的背包物品。",
+  "hotReload": false,
+  "i18n": {
+    "zh_Hant": {
+      "name": "自訂背包框架行動版適配（Custom Backpack Framework）",
+      "description": "裝了「自訂背包框架（Custom Backpack Framework）」及其擴充背包內容包（如 Pack Collection）建議開啟：修復 Android 版 InventoryMenu 建構函式與皮耶爾商店繪製閃退，提供原生像素風觸控上下翻頁與頁碼顯示，在背包、箱子、商店等介面無縫存取超過 36 格的背包物品。"
+    },
+    "en": {
+      "name": "Custom Backpack Framework mobile support",
+      "description": "Recommended for Custom Backpack Framework and its backpack packs (e.g. Pack Collection). Fixes Android InventoryMenu constructor and Pierre's shop draw crashes, and adds touch-friendly page up/down controls so >36 inventory slots work across inventory, chests, and shops."
+    }
+  }
+}

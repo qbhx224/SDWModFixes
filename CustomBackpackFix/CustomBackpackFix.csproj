@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Custom Backpack Framework 安卓触控翻页与兼容性适配</Description>
+    <AssemblyName>CustomBackpackFix</AssemblyName>
+  </PropertyGroup>
+</Project>

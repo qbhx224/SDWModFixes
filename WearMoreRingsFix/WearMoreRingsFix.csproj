@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Wear More Rings 安卓触控抽屉与兼容性适配</Description>
+    <AssemblyName>WearMoreRingsFix</AssemblyName>
+  </PropertyGroup>
+</Project>

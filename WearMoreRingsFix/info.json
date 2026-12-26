@@ -1,0 +1,20 @@
+{
+  "name": "更多戒指手机适配（Wear More Rings）",
+  "version": "1.0.0",
+  "targetModId": "bcmpinc.WearMoreRings",
+  "targetModIds": [
+    "bcmpinc.WearMoreRings"
+  ],
+  "description": "装了原版「更多戒指（Wear More Rings）」建议开启：跳过安卓不兼容的背包/锻造台字节码注入，在背包页提供触控戒指抽屉与快捷按钮，支持直接在手机上穿脱全部扩展戒指槽，并保护火山锻造台不误拆容器戒指。",
+  "hotReload": false,
+  "i18n": {
+    "zh_Hant": {
+      "name": "更多戒指行動版適配（Wear More Rings）",
+      "description": "裝了原版「更多戒指（Wear More Rings）」建議開啟：略過 Android 不相容的背包／鍛造台位元組碼注入，在背包頁提供觸控戒指抽屜與快捷按鈕，支援直接在手機上穿脫全部擴充戒指槽，並保護火山鍛造台不誤拆容器戒指。"
+    },
+    "en": {
+      "name": "Wear More Rings mobile support",
+      "description": "Recommended for Wear More Rings. Bypasses PC-specific inventory/forge transpilers on Android, adds a touch-friendly ring drawer and toggle button on the inventory page for equipping/unequipping all ring slots, and protects the container ring at the Volcano Forge."
+    }
+  }
+}
