@@ -75,7 +75,6 @@ internal static class CoopModConsistency
     private static PropertyInfo? SCoreInstanceProp;
     private static MethodInfo? GetModRegistryMethod;
     private static MethodInfo? GetAllModsMethod;
-    private static PropertyInfo? ManifestProp;
     private static bool ReflectionInitAttempted;
 
     public static void InvalidateCache()
@@ -121,9 +120,7 @@ internal static class CoopModConsistency
                 {
                     foreach (object? mod in mods)
                     {
-                        if (mod is null)
-                            continue;
-                        if (ManifestProp?.GetValue(mod) is IManifest manifest && !string.IsNullOrWhiteSpace(manifest.UniqueID))
+                        if (mod is IModInfo modInfo && modInfo.Manifest is { } manifest && !string.IsNullOrWhiteSpace(manifest.UniqueID))
                         {
                             bool isClientOnly = IsClientOnlyMod(manifest.UniqueID, manifest.Name);
                             result.Add(new LocalModEntry(
@@ -167,8 +164,11 @@ internal static class CoopModConsistency
 
         if (syncedEntries.Count == 0)
         {
-            CachedFingerprint = "VANILLA00000";
-            return CachedFingerprint;
+            // Only cache VANILLA00000 when mods have actually loaded (e.g. only client-only mods);
+            // if mods.Count == 0, mods may still be loading, so do not lock in a stale fingerprint.
+            if (mods.Count > 0)
+                CachedFingerprint = "VANILLA00000";
+            return "VANILLA00000";
         }
 
         string joined = string.Join('|', syncedEntries);
@@ -286,7 +286,5 @@ internal static class CoopModConsistency
         GetModRegistryMethod = SCoreType?.GetMethod("GetModRegistry", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         Type? modRegType = smapiAsm.GetType("StardewModdingAPI.Framework.ModRegistry");
         GetAllModsMethod = modRegType?.GetMethod("GetAll", [typeof(bool), typeof(bool)]);
-        Type? modMetaType = smapiAsm.GetType("StardewModdingAPI.Framework.IModMetadata");
-        ManifestProp = modMetaType?.GetProperty("Manifest", BindingFlags.Instance | BindingFlags.Public);
     }
 }

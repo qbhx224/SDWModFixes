@@ -123,7 +123,11 @@ public sealed class CjbItemSpawnerFix : IMobileFixPlugin
         // Keep base.trashCan non-null with empty bounds so CJB's PC-only TrashHeldItem() is never triggered on Android
         // (Android's native InventoryMenu.trashCan already handles dragging/tapping items into the trash can cleanly,
         // and avoids MenuWithInventoryCompat.heldItem type confusion on ItemGrabMenu subclasses).
-        menu.trashCan ??= new ClickableTextureComponent(Rectangle.Empty, Game1.mouseCursors, Rectangle.Empty, 1f);
+        // Unconditionally zero bounds even if SMAPI's MenuWithInventoryCompat.EnsureTrashCanInitialized populated it.
+        if (menu.trashCan is null)
+            menu.trashCan = new ClickableTextureComponent(Rectangle.Empty, Game1.mouseCursors, Rectangle.Empty, 1f);
+        else
+            menu.trashCan.bounds = Rectangle.Empty;
     }
 
     private static void PositionArrow(ClickableTextureComponent? arrow, int? trashCenterX, int fallbackX, int centerY)

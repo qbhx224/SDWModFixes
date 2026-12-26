@@ -375,18 +375,18 @@ public sealed class CustomBackpackFix : IMobileFixPlugin
         }
     }
 
-    private static void EnterWindow(InventoryMenu menu)
+    private static bool EnterWindow(InventoryMenu menu)
     {
         EnsurePaddedSlotComponents(menu);
 
         if (ActiveScopes.TryGetValue(menu, out ActiveScope? existing))
         {
             existing.Depth++;
-            return;
+            return true;
         }
 
         if (!IsPagedPlayerInventory(menu, out IList<Item> backing, out int pageSize, out int totalPages))
-            return;
+            return false;
 
         int page = GetClampedPage(totalPages);
         int offset = page * pageSize;
@@ -397,6 +397,7 @@ public sealed class CustomBackpackFix : IMobileFixPlugin
             Depth = 1
         };
         menu.actualInventory = new PagedInventoryList(backing, offset, pageSize);
+        return true;
     }
 
     private static void ExitWindow(InventoryMenu menu)
@@ -419,11 +420,15 @@ public sealed class CustomBackpackFix : IMobileFixPlugin
             GetClampedPage(totalPages);
     }
 
-    private static void Window_Prefix(InventoryMenu __instance) => EnterWindow(__instance);
+    private static void Window_Prefix(InventoryMenu __instance, out bool __state) => __state = EnterWindow(__instance);
 
-    private static void Window_Finalizer(InventoryMenu __instance) => ExitWindow(__instance);
+    private static void Window_Finalizer(InventoryMenu __instance, bool __state)
+    {
+        if (__state)
+            ExitWindow(__instance);
+    }
 
-    private static void InventoryMenu_Draw_Prefix(InventoryMenu __instance) => EnterWindow(__instance);
+    private static void InventoryMenu_Draw_Prefix(InventoryMenu __instance, out bool __state) => __state = EnterWindow(__instance);
 
     private static void InventoryMenu_Draw_Postfix(InventoryMenu __instance, SpriteBatch b)
     {
@@ -454,8 +459,9 @@ public sealed class CustomBackpackFix : IMobileFixPlugin
         DrawPageControls(__instance, b, page, totalPages);
     }
 
-    private static bool InventoryMenu_ReceiveLeftClick_Prefix(InventoryMenu __instance, int x, int y)
+    private static bool InventoryMenu_ReceiveLeftClick_Prefix(InventoryMenu __instance, int x, int y, out bool __state)
     {
+        __state = false;
         if (IsPagedPlayerInventory(__instance, out _, out _, out int totalPages))
         {
             int page = GetClampedPage(totalPages);
@@ -478,11 +484,11 @@ public sealed class CustomBackpackFix : IMobileFixPlugin
             }
         }
 
-        EnterWindow(__instance);
+        __state = EnterWindow(__instance);
         return true;
     }
 
-    private static void InventoryMenu_ReleaseLeftClick_Prefix(InventoryMenu __instance, int x, int y)
+    private static void InventoryMenu_ReleaseLeftClick_Prefix(InventoryMenu __instance, int x, int y, out bool __state)
     {
         // If user is releasing on the Organize button, keep the full backing list unwrapped
         // so ItemGrabMenu.organizeItemsInList sorts the ENTIRE expanded backpack!
@@ -490,10 +496,11 @@ public sealed class CustomBackpackFix : IMobileFixPlugin
             && __instance.organizeButton != null
             && __instance.organizeButton.containsPoint(x, y))
         {
+            __state = false;
             return;
         }
 
-        EnterWindow(__instance);
+        __state = EnterWindow(__instance);
     }
 
     // ─── Native Pixel-Art Page Controls ─────────────────────────────────────
