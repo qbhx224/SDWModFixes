@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>星露谷移动端虚拟轮盘手感与视觉增强（浮动/固定模式、多指锁定、底座跟随、清晰 A/B 标识）</Description>
+    <AssemblyName>VirtualJoypadEnhancer</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="xTile">
+      <HintPath>..\..\SMAPI-Android\src\DependenciesDll\xTile.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Compile Include="..\Shared\MobilePatch.cs" />
+    <None Update="info.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

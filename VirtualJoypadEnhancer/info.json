@@ -1,0 +1,140 @@
+{
+  "name": "虚拟轮盘增强",
+  "version": "1.0.0",
+  "targetModId": "",
+  "description": "重制原版虚拟摇杆与 A/B 键：支持浮动/固定双模式、圆盘/8向十字外观、多指防断触、右 A 键 4 向指定方向与 360° 弹弓瞄准，并可智能识别附近目标自动切换工具。",
+  "hotReload": true,
+  "configEditor": "schema",
+  "settings": [
+    {
+      "key": "JoypadMode",
+      "type": "enum",
+      "title": "摇杆模式",
+      "subtitle": "浮动模式可在左半屏随手按出并柔和跟随；固定模式保持在设定位置。",
+      "default": "Floating",
+      "options": [
+        {
+          "value": "Floating",
+          "label": "浮动摇杆（推荐）",
+          "i18n": {
+            "zh_Hant": {
+              "label": "浮動搖桿（推薦）"
+            },
+            "en": {
+              "label": "Floating joystick (Recommended)"
+            }
+          }
+        },
+        {
+          "value": "Fixed",
+          "label": "固定摇杆",
+          "i18n": {
+            "zh_Hant": {
+              "label": "固定搖桿"
+            },
+            "en": {
+              "label": "Fixed joystick"
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "zh_Hant": {
+          "title": "搖桿模式",
+          "subtitle": "浮動模式可在左半螢幕隨手按出並柔和跟隨；固定模式保持在設定位置。"
+        },
+        "en": {
+          "title": "Joystick mode",
+          "subtitle": "Floating spawns wherever you press on the left side with smooth follow; Fixed stays at your configured position."
+        }
+      }
+    },
+    {
+      "key": "VisualStyle",
+      "type": "enum",
+      "title": "轮盘外观",
+      "subtitle": "选择现代圆盘摇杆，或类似手柄的 8 向十字方向盘。",
+      "default": "Disc",
+      "options": [
+        {
+          "value": "Disc",
+          "label": "现代圆盘",
+          "i18n": {
+            "zh_Hant": {
+              "label": "現代圓盤"
+            },
+            "en": {
+              "label": "Modern disc"
+            }
+          }
+        },
+        {
+          "value": "DPad",
+          "label": "8 向十字方向盘",
+          "i18n": {
+            "zh_Hant": {
+              "label": "8 向十字方向盤"
+            },
+            "en": {
+              "label": "8-way D-Pad"
+            }
+          }
+        }
+      ],
+      "i18n": {
+        "zh_Hant": {
+          "title": "輪盤外觀",
+          "subtitle": "選擇現代圓盤搖桿，或類似手把的 8 向十字方向盤。"
+        },
+        "en": {
+          "title": "Joystick style",
+          "subtitle": "Choose between a modern circular joystick or an 8-way gamepad D-Pad."
+        }
+      }
+    },
+    {
+      "key": "SmartContextTool",
+      "type": "bool",
+      "title": "A 键智能切工具",
+      "subtitle": "遇怪切武器、遇矿切镐子、遇树切斧子、遇草切镰刀、遇干作物切水壶、遇蚯蚓切锄头，并在 A 键显示对应图标（拿种子/弹弓/鱼竿/食物等时不打扰）。",
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "A 鍵智慧切工具",
+          "subtitle": "遇怪切武器、遇礦切十字鎬、遇樹切斧頭、遇草切鐮刀、遇乾作物切澆水壺、遇蚯蚓切鋤頭，並在 A 鍵顯示對應圖示（拿種子／彈弓／釣竿／食物等時不打擾）。"
+        },
+        "en": {
+          "title": "Smart context tool on A",
+          "subtitle": "Automatically picks weapon, pickaxe, axe, scythe, watering can, or hoe based on nearby targets and previews its icon on A."
+        }
+      }
+    },
+    {
+      "key": "HideIdleFloating",
+      "type": "bool",
+      "title": "未触控时隐藏浮动摇杆",
+      "subtitle": "仅浮动模式生效：松手后自动隐去左摇杆，按下左半屏时浮现。",
+      "default": false,
+      "i18n": {
+        "zh_Hant": {
+          "title": "未觸控時隱藏浮動搖桿",
+          "subtitle": "僅浮動模式生效：放開後自動隱去左搖桿，按下左半螢幕時浮現。"
+        },
+        "en": {
+          "title": "Hide floating joystick when idle",
+          "subtitle": "Floating mode only: hides the left joystick until you touch the left half of the screen."
+        }
+      }
+    }
+  ],
+  "i18n": {
+    "zh_Hant": {
+      "name": "虛擬輪盤增強",
+      "description": "重製原版虛擬搖桿與 A/B 鍵：支援浮動／固定雙模式、圓盤／8向十字外觀、多指防斷觸、右 A 鍵 4 向指定方向與 360° 彈弓瞄準，並可智慧識別附近目標自動切換工具。"
+    },
+    "en": {
+      "name": "Virtual Joypad Enhancer",
+      "description": "Overhauls the virtual joystick and A/B buttons with Floating/Fixed modes, Disc/D-Pad styles, per-finger touch locking, 4-way directional A + 360° slingshot aiming, and smart context tool switching."
+    }
+  }
+}
