@@ -1,6 +1,6 @@
 {
   "name": "LookupAnything 手机适配",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "targetModId": "Pathoschild.LookupAnything",
   "description": "修正 LookupAnything 模组的手机搜索键盘和页面裁剪，支持上下滑动、按查询键后点选目标，以及在地图上原地长按查询。",
   "hotReload": false,
@@ -27,16 +27,16 @@
       "key": "EnableLongPress",
       "type": "bool",
       "title": "在地图上长按查询",
-      "subtitle": "没有打开菜单时，手指停在目标上即可查询。",
-      "default": true,
+      "subtitle": "默认关闭：开启后在地图原地长按可查询，但可能影响点按砍树、长按移动或蓄力，推荐优先配合屏幕快捷键点选查询。",
+      "default": false,
       "i18n": {
         "zh_Hant": {
           "title": "在地圖上長按查詢",
-          "subtitle": "沒有開啟選單時，手指停在目標上即可查詢。"
+          "subtitle": "預設關閉：開啟後在地圖原地長按可查詢，但可能影響點按砍樹、長按移動或蓄力，建議優先搭配螢幕快捷鍵點選查詢。"
         },
         "en": {
           "title": "Long press on the map",
-          "subtitle": "Hold a target to look it up when no menu is open."
+          "subtitle": "Off by default: holding on the map opens lookup, but may interfere with tap-to-chop, hold-to-move, or tool charging. Using the lookup key + tap is recommended."
         }
       }
     },

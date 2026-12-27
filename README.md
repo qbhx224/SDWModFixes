@@ -31,7 +31,7 @@
 | `MenuAutoFit` | 模组界面自动缩放 | `2.0.6` | 自动将超出手机屏幕的电脑版模组弹窗等比缩进屏幕居中，改善触控可点性。 |
 | `HeavyModPerfFix` | 重型模组优化 | `2.2.3` | 优化 Automate 分批刷新与小地图/进度条高频计算，过夜或退回标题页时自动释放闲置贴图内存。 |
 | `MobileModUiFix` | Mod 界面触控与键盘适配 | `1.3.2` | 为第三方模组搜索框/命名框补全软键盘，为缺少返回按钮的界面补上原生按钮，放大剧情跳过按钮并修复部分绘图兼容问题。 |
-| `LookupAnythingFix` | LookupAnything 手机适配 | `1.0.2` | 修正 `LookupAnything` 手机搜索键盘与页面裁剪，支持上下滑动、按键点选及地图长按查询。 |
+| `LookupAnythingFix` | LookupAnything 手机适配 | `1.0.3` | 修正 `LookupAnything` 手机搜索键盘与页面裁剪，支持上下滑动与按键点选查询（长按地图查询默认关闭以免干扰砍树/蓄力）。 |
 | `GenericConfigMenuModFix` | 模组设置菜单修复（GMCM） | `2.0.3` | 修复 GMCM 手机端界面遮挡与按钮失灵，解除按键绑定隐藏限制并提供触屏选键面板。 |
 | `CjbItemSpawnerFix` | CJB 物品生成手机适配 | `2.0.4` | 完整显示 36 格物品栏，修正翻页箭头与搜索键盘，支持物品栏上下滑动翻页。 |
 | `SpaceCoreFix` | 太空核心修复（SpaceCore） | `2.2.2` | 原生兼容官方原版与社区改版 SpaceCore，修复安卓端补丁加载、存档序列化与技能增益兼容问题。 |

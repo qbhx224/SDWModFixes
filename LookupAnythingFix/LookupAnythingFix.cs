@@ -513,9 +513,9 @@ public sealed class LookupAnythingFix : IMobileFixPlugin
         if (Game1.onScreenMenus is { } menus && menus.Any(menu => menu.isWithinBounds((int)position.X, (int)position.Y)))
             return true;
 
-        if (Game1.virtualJoypad is not { showJoypad: true, showJoystick: true } joypad)
+        if (Game1.virtualJoypad is not { showJoypad: true } joypad)
             return false;
-        return IsWithinControl(position, joypad.positionJoystick, joypad.sizeJoystick)
+        return (joypad.showJoystick && IsWithinControl(position, joypad.positionJoystick, joypad.sizeJoystick))
             || IsWithinControl(position, joypad.positionButtonA, joypad.sizeButtonA)
             || IsWithinControl(position, joypad.positionButtonB, joypad.sizeButtonB);
     }
