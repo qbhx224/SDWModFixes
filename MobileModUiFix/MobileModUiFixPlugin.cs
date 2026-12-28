@@ -15,6 +15,7 @@ public sealed class MobileModUiFixPlugin : IMobileFixPlugin
 {
     private static bool TextInputEnabled;
     private static bool BackButtonEnabled;
+    private static bool ClipboardEnabled;
     private static int ResetRequested;
 
     public int ApiVersion => 2;
@@ -70,6 +71,8 @@ public sealed class MobileModUiFixPlugin : IMobileFixPlugin
     {
         Harmony harmony = registry.CreateHarmony("SDWModFixes.MobileModUiFix");
         bool cutsceneSkipEnabled = config.EnlargeCutsceneSkip && CutsceneSkipAdapter.ApplyPatches(harmony, registry.Monitor);
+        ClipboardEnabled = ClipboardAdapter.ApplyPatches(harmony, registry.Monitor);
+        TouchScrollAdapter.Init(registry.Monitor);
 
         if (config.EnableTextInput || config.EnableBackButton)
         {
@@ -85,7 +88,7 @@ public sealed class MobileModUiFixPlugin : IMobileFixPlugin
             }
         }
 
-        registry.Monitor.Log($"[MobileModUiFix] Active (textInput={TextInputEnabled}, backButton={BackButtonEnabled}, cutsceneSkip={cutsceneSkipEnabled}).", LogLevel.Trace);
+        registry.Monitor.Log($"[MobileModUiFix] Active (textInput={TextInputEnabled}, backButton={BackButtonEnabled}, cutsceneSkip={cutsceneSkipEnabled}, clipboard={ClipboardEnabled}).", LogLevel.Trace);
     }
 
     internal static IClickableMenu? GetFrontMenu()
@@ -126,6 +129,7 @@ public sealed class MobileModUiFixPlugin : IMobileFixPlugin
             return;
         if (TextInputEnabled)
             TextInputAdapter.ObserveTouch(__result);
+        TouchScrollAdapter.HandleTouch(ref __result);
     }
 
     private static bool OnGameUpdating(GameTime gameTime)
@@ -136,6 +140,7 @@ public sealed class MobileModUiFixPlugin : IMobileFixPlugin
                 TextInputAdapter.Reset();
             if (BackButtonEnabled)
                 BackButtonAdapter.Reset();
+            TouchScrollAdapter.Reset();
         }
 
         if (BackButtonEnabled)

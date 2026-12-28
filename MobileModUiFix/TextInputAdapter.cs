@@ -31,6 +31,8 @@ internal static class TextInputAdapter
     private static PropertyInfo? StardewUiMaxLengthProp;
     private static FieldInfo? StardewUiInterceptorField;
     private static MethodInfo? StardewUiReleaseMethod;
+    private static readonly object PatchSync = new();
+    private static readonly HashSet<MethodInfo> PatchedDrawOverrides = [];
     private static List<DrawnTextBox> DrawingBoxes = [];
     private static List<DrawnTextBox> VisibleBoxes = [];
     private static PendingTap? PendingPress;
@@ -71,6 +73,63 @@ internal static class TextInputAdapter
             case "StardewUI":
                 TryPatchStardewUiTextInput(assembly);
                 break;
+        }
+
+        TryPatchTextBoxSubclasses(assembly);
+    }
+
+    private static void TryPatchTextBoxSubclasses(Assembly assembly)
+    {
+        if (PatchHarmony is null || assembly.IsDynamic)
+            return;
+
+        string? asmName = assembly.GetName().Name;
+        if (string.IsNullOrEmpty(asmName)
+            || asmName.StartsWith("System", StringComparison.Ordinal)
+            || asmName.StartsWith("Microsoft", StringComparison.Ordinal)
+            || asmName.StartsWith("Mono", StringComparison.Ordinal)
+            || asmName is "mscorlib" or "netstandard" or "StardewValley" or "StardewModdingAPI" or "0Harmony")
+            return;
+
+        Type[] types;
+        try
+        {
+            types = assembly.GetTypes();
+        }
+        catch (ReflectionTypeLoadException ex)
+        {
+            types = ex.Types.Where(t => t is not null).ToArray()!;
+        }
+        catch
+        {
+            return;
+        }
+
+        foreach (Type type in types)
+        {
+            if (type.IsAbstract || !typeof(TextBox).IsAssignableFrom(type) || type == typeof(TextBox) || type == typeof(ChatTextBox))
+                continue;
+
+            MethodInfo? drawMethod = AccessTools.DeclaredMethod(type, nameof(TextBox.Draw), [typeof(SpriteBatch), typeof(bool)]);
+            if (drawMethod is null)
+                continue;
+
+            lock (PatchSync)
+            {
+                if (!PatchedDrawOverrides.Add(drawMethod))
+                    continue;
+            }
+
+            try
+            {
+                var patch = new MobilePatch(PatchHarmony, Monitor, typeof(TextInputAdapter));
+                if (patch.Apply(drawMethod, postfix: nameof(Postfix_TextBoxDraw)))
+                    Monitor.Log($"[MobileModUiFix] Patched custom TextBox.Draw on {type.FullName} for Android soft keyboard.", LogLevel.Trace);
+            }
+            catch (Exception ex)
+            {
+                Monitor.LogOnce($"[MobileModUiFix] Failed to patch {type.FullName}.Draw: {ex.Message}", LogLevel.Warn);
+            }
         }
     }
 
@@ -239,6 +298,23 @@ internal static class TextInputAdapter
 
         Volatile.Write(ref LastExternalKeyboardTick, Game1.ticks);
         Interlocked.Exchange(ref PendingPress, null);
+    }
+
+    internal static bool IsPointInVisibleBox(Vector2 point)
+    {
+        if (VisibleBoxes.Count == 0 || GetFrontMenu() is not { } menu || SkipMenu(menu))
+            return false;
+
+        for (int i = VisibleBoxes.Count - 1; i >= 0; i--)
+        {
+            DrawnTextBox drawn = VisibleBoxes[i];
+            if (drawn.ScreenBounds.Contains((int)point.X, (int)point.Y)
+                && drawn.Menu.TryGetTarget(out IClickableMenu? drawnMenu) && ReferenceEquals(drawnMenu, menu)
+                && drawn.Box.TryGetTarget(out _))
+                return true;
+        }
+
+        return false;
     }
 
     internal static void ObserveTouch(TouchCollection touches)
