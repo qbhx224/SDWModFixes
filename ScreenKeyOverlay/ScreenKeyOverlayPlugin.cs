@@ -49,7 +49,8 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
     private static ScreenKeyConfig Config = new();
     private static ScreenKeyPreset ActivePreset = new();
     private static List<RuntimeKeyButton> Buttons = [];
-    private static readonly Queue<SButton> PendingTapKeys = new();
+    private static readonly Queue<SButton[]> PendingTapFrames = new();
+    private static readonly HashSet<int> DrainingTouchIds = [];
     private static readonly System.Collections.Concurrent.ConcurrentQueue<string> PendingHudNotices = new();
     private static volatile bool CommandPromptOpen;
     private static string LastConsoleCommand = string.Empty;
@@ -149,7 +150,7 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
     {
         if (evt is AndroidLifecycleEvent.AppPause or AndroidLifecycleEvent.WindowDeactivated)
         {
-            ResetTransientTouchState();
+            ResetTransientTouchState(clearDraining: true);
         }
         else if (evt == AndroidLifecycleEvent.AppResume)
         {
@@ -290,12 +291,16 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
             if (openedMenu && !IsEditMode && !IsCollapsed)
             {
                 IsCollapsed = true;
-                ResetTransientTouchState();
+                ResetTransientTouchState(clearDraining: false);
             }
         }
 
-        while (PendingTapKeys.Count > 0)
-            MobileInputTool.OverrideButton(PendingTapKeys.Dequeue(), true);
+        if (PendingTapFrames.Count > 0)
+        {
+            SButton[] frameKeys = PendingTapFrames.Dequeue();
+            for (int i = 0; i < frameKeys.Length; i++)
+                MobileInputTool.OverrideButton(frameKeys[i], true);
+        }
 
         while (PendingHudNotices.TryDequeue(out string? notice))
         {
@@ -547,7 +552,36 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
     private static void Postfix_TouchPanel_GetState(ref TouchCollection __result)
     {
         if (__result.Count == 0)
+        {
+            if (DrainingTouchIds.Count > 0)
+                DrainingTouchIds.Clear();
             return;
+        }
+
+        if (DrainingTouchIds.Count > 0)
+        {
+            // Prune any draining touch IDs that disappeared without delivering Released/Invalid.
+            List<int>? stale = null;
+            foreach (int id in DrainingTouchIds)
+            {
+                bool found = false;
+                for (int i = 0; i < __result.Count; i++)
+                {
+                    if (__result[i].Id == id)
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found)
+                    (stale ??= []).Add(id);
+            }
+            if (stale is not null)
+            {
+                for (int i = 0; i < stale.Count; i++)
+                    DrainingTouchIds.Remove(stale[i]);
+            }
+        }
 
         bool allowNewTouches = ShouldShowOverlay();
         int uiW = Game1.uiViewport.Width;
@@ -596,6 +630,9 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
 
     private static bool IsTouchOwnedOrHitsOverlay(TouchLocation tl, Vector2 pos, bool allowNewTouches)
     {
+        if (DrainingTouchIds.Contains(tl.Id))
+            return true;
+
         // Consume all screen touches in Edit Mode so dragging/tapping empty space never moves the farmer or swings tools.
         if (IsEditMode)
             return true;
@@ -625,6 +662,13 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
 
     private static bool HandleOverlayTouch(TouchLocation tl, Vector2 pos, int vpW, int vpH, bool allowNewTouches)
     {
+        if (DrainingTouchIds.Contains(tl.Id))
+        {
+            if (tl.State is TouchLocationState.Released or TouchLocationState.Invalid)
+                DrainingTouchIds.Remove(tl.Id);
+            return true;
+        }
+
         Point pt = new((int)pos.X, (int)pos.Y);
 
         // 0. Rectangular Edit-mode top toolbar (Save / Reset / Cancel)
@@ -821,8 +865,7 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
                 if (LastButtonPressTicks.TryGetValue(btn.Spec.Id, out int lastTick) && nowTick - lastTick <= TapDebounceTicks)
                     return;
                 LastButtonPressTicks[btn.Spec.Id] = nowTick;
-                for (int i = 0; i < btn.ParsedKeys.Length; i++)
-                    PendingTapKeys.Enqueue(btn.ParsedKeys[i]);
+                EnqueueTapKeys(btn.ParsedKeys);
                 break;
 
             case ScreenKeyButtonMode.Toggle:
@@ -1196,15 +1239,68 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
         ScreenKeyPresetStore.SavePreset(PluginDir, ActivePreset, Monitor);
     }
 
-    private static void ResetTransientTouchState()
+    private static void EnqueueTapKeys(SButton[] keys)
     {
+        if (keys.Length == 0)
+            return;
+
+        if (keys.Length > 1)
+        {
+            List<SButton>? modifiers = null;
+            bool hasNonModifier = false;
+            for (int i = 0; i < keys.Length; i++)
+            {
+                if (IsModifierButton(keys[i]))
+                    (modifiers ??= []).Add(keys[i]);
+                else
+                    hasNonModifier = true;
+            }
+
+            // Stage modifier keys 1 tick before the main key so mods checking Game1.oldKBState
+            // or held modifiers recognize chords identically to physical/virtual keyboards.
+            if (modifiers is not null && hasNonModifier)
+                PendingTapFrames.Enqueue(modifiers.ToArray());
+        }
+
+        PendingTapFrames.Enqueue(keys);
+    }
+
+    private static bool IsModifierButton(SButton button)
+    {
+        return button is SButton.LeftShift or SButton.RightShift
+            or SButton.LeftControl or SButton.RightControl
+            or SButton.LeftAlt or SButton.RightAlt;
+    }
+
+    private static void ResetTransientTouchState(bool clearDraining)
+    {
+        if (clearDraining)
+        {
+            DrainingTouchIds.Clear();
+        }
+        else
+        {
+            // Keep swallowing any finger currently held on our overlay until it lifts, so
+            // auto-collapsing when a mod menu opens never leaks a Moved/Released touch into
+            // the newly opened menu (which would trigger click-outside-to-close menus like EasyValley).
+            if (ToggleTouchId != -1)
+                DrainingTouchIds.Add(ToggleTouchId);
+            if (EditBarTouchId != -1)
+                DrainingTouchIds.Add(EditBarTouchId);
+            for (int i = 0; i < Buttons.Count; i++)
+            {
+                if (Buttons[i].ActiveTouchId != -1)
+                    DrainingTouchIds.Add(Buttons[i].ActiveTouchId);
+            }
+        }
+
         ToggleTouchId = -1;
         ToggleLongPressTriggered = false;
         DraggingTogglePill = false;
         EditBarTouchId = -1;
         ActiveEditBarAction = 0;
         DraggingButton = null;
-        PendingTapKeys.Clear();
+        PendingTapFrames.Clear();
 
         for (int i = 0; i < Buttons.Count; i++)
         {
