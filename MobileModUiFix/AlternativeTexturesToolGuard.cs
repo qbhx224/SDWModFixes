@@ -50,11 +50,13 @@ internal static class AlternativeTexturesToolGuard
     private static MethodInfo? RightClickSprayCanMethod;
     private static MethodInfo? LeftClickSprayCanMethod;
     private static MethodInfo? UsePaintBucketMethod;
+    private static MethodInfo? UseTextureCatalogueMethod;
 
     // Menu close cooldown state
     private static bool WasAtMenuOpen;
     private static long LastAtMenuCloseMs;
     private static volatile bool RequireTouchRelease;
+    private static bool CatalogueOpenedThisPress;
 
     // Pending touch state for PaintBrush / SprayCan short-tap vs drag vs long-press
     private enum PendingToolKind { None, PaintBrush, SprayCan }
@@ -109,6 +111,7 @@ internal static class AlternativeTexturesToolGuard
             RightClickSprayCanMethod = AccessTools.DeclaredMethod(modType, "RightClickSprayCan", [typeof(GenericTool), typeof(int), typeof(int)]);
             LeftClickSprayCanMethod = AccessTools.DeclaredMethod(modType, "LeftClickSprayCan", [typeof(GenericTool), typeof(int), typeof(int)]);
             UsePaintBucketMethod = AccessTools.DeclaredMethod(toolPatchType, "UsePaintBucket", [typeof(GameLocation), typeof(int), typeof(int), typeof(Farmer), typeof(bool)]);
+            UseTextureCatalogueMethod = useCatalogue;
 
             var patch = new MobilePatch(PatchHarmony, Monitor, typeof(AlternativeTexturesToolGuard));
             bool ok = patch.Apply(useCatalogue, prefix: nameof(Prefix_UseTextureCatalogue))
@@ -199,6 +202,7 @@ internal static class AlternativeTexturesToolGuard
         DragMode = false;
         LongPressTriggered = false;
         IgnoreCurrentPress = false;
+        CatalogueOpenedThisPress = false;
     }
 
     private static bool Prefix_UseTextureCatalogue(ref bool __result)
@@ -226,7 +230,12 @@ internal static class AlternativeTexturesToolGuard
         if (!isCatalogue && !isPaintBrush && !isSprayCan)
             return true;
 
-        if (!e.Held.Contains(SButton.MouseLeft))
+        bool isPressed = e.Pressed.Contains(SButton.MouseLeft);
+        bool isHeld = e.Held.Contains(SButton.MouseLeft);
+        if (!isPressed && !isHeld)
+            return false;
+
+        if (IgnoreCurrentPress)
             return false;
 
         if (ShouldBlockToolActivation())
@@ -237,8 +246,19 @@ internal static class AlternativeTexturesToolGuard
 
         if (isCatalogue)
         {
-            // Only open CatalogueMenu on a fresh press (not continuous hold)
-            return e.Pressed.Contains(SButton.MouseLeft);
+            if (CatalogueOpenedThisPress)
+                return false;
+
+            CatalogueOpenedThisPress = true;
+            try
+            {
+                UseTextureCatalogueMethod?.Invoke(null, [Game1.player]);
+            }
+            catch (Exception ex)
+            {
+                Monitor.LogOnce($"[MobileModUiFix] Failed opening AlternativeTextures catalogue: {ex.GetBaseException().Message}", LogLevel.Warn);
+            }
+            return false;
         }
 
         int xTile = (int)e.Cursor.Tile.X * 64;
@@ -380,10 +400,17 @@ internal static class AlternativeTexturesToolGuard
 
         if (Game1.onScreenMenus is { } menus)
         {
+            int maxHudW = (int)(Game1.uiViewport.Width * 0.7f);
+            int maxHudH = (int)(Game1.uiViewport.Height * 0.7f);
             for (int i = 0; i < menus.Count; i++)
             {
                 IClickableMenu? menu = menus[i];
-                if (menu is not null && menu.isWithinBounds(uiX, uiY))
+                if (menu is null || menu.width <= 0 || menu.height <= 0)
+                    continue;
+                // Ignore full-screen transparent overlay containers so they never swallow world taps.
+                if (menu.width >= maxHudW || menu.height >= maxHudH)
+                    continue;
+                if (menu.isWithinBounds(uiX, uiY))
                     return true;
             }
         }

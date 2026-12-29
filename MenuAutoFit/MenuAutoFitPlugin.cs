@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
@@ -6,6 +7,7 @@ using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
 using StardewModdingAPI.Mobile;
 using StardewValley;
+using StardewValley.BellsAndWhistles;
 using StardewValley.Menus;
 
 namespace SDWModFixes;
@@ -65,9 +67,12 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
     private static readonly List<SpriteBatchState> BatchStates = new(BatchStateCapacity);
     private static readonly HashSet<Type> InspectedTypes = [];
     private static readonly HashSet<Type> UnsupportedTypes = [];
+    private static readonly HashSet<Type> CallerScopedInputTypes = [];
     private static readonly HashSet<MethodBase> PatchedMethods = [];
     private static readonly Dictionary<Type, bool> ModMenuCache = [];
     private static readonly Dictionary<Type, FieldInfo[]> ComponentFieldCache = [];
+    private static readonly Dictionary<Type, FieldInfo[]> ComponentListFieldCache = [];
+    private static readonly Dictionary<Type, bool> ScrollBannerCache = [];
 
     private static readonly FieldInfo? GlobalMatrixField = AccessTools.Field(typeof(SpriteBatch), "globalMatrix");
     private static readonly FieldInfo? SpriteBatchBeginCalledField = AccessTools.Field(typeof(SpriteBatch), "_beginCalled");
@@ -165,7 +170,13 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
             if (drawGame is not null)
                 Patcher.Patch(drawGame, prefix: new HarmonyMethod(typeof(MenuAutoFitPlugin), nameof(DiscoverActiveMenus)));
             if (updateMenu is not null)
-                Patcher.Patch(updateMenu, prefix: new HarmonyMethod(typeof(MenuAutoFitPlugin), nameof(DiscoverActiveMenus)));
+            {
+                Patcher.Patch(
+                    updateMenu,
+                    prefix: new HarmonyMethod(typeof(MenuAutoFitPlugin), nameof(Prefix_UpdateActiveMenu)),
+                    finalizer: new HarmonyMethod(typeof(MenuAutoFitPlugin), nameof(Finalizer_Menu_Callback))
+                );
+            }
 
             MethodInfo? getMouseX = AccessTools.Method(typeof(Game1), nameof(Game1.getMouseX), [typeof(bool)]);
             MethodInfo? getMouseY = AccessTools.Method(typeof(Game1), nameof(Game1.getMouseY), [typeof(bool)]);
@@ -288,18 +299,24 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
                         finalizer = nameof(Finalizer_Menu_Callback);
                     }
 
-                    if (prefix is not null && HasExceptionFilter(method))
+                    bool isDrawMethod = prefix == nameof(Prefix_Menu_Draw);
+                    if (prefix is not null && (HasExceptionFilter(method) || HasByRefLikeLocal(method)))
                     {
-                        unsupported = true;
-                        Monitor.LogOnce($"[MenuAutoFit] Skipping {current.FullName}.{method.Name} because it has an exception filter.", LogLevel.Debug);
-                        break;
-                    }
+                        string reason = HasExceptionFilter(method)
+                            ? "exception filter"
+                            : "ref struct local (Mono ARM64 JIT OP_STOREV_MEMBASE hazard)";
+                        if (isDrawMethod)
+                        {
+                            unsupported = true;
+                            Monitor.LogOnce($"[MenuAutoFit] Skipping {current.FullName}.{method.Name} because it has a {reason}.", LogLevel.Debug);
+                            break;
+                        }
 
-                    if (prefix is not null && HasByRefLikeLocal(method))
-                    {
-                        unsupported = true;
-                        Monitor.LogOnce($"[MenuAutoFit] Skipping {current.FullName}.{method.Name} because it contains a ref struct local (Mono ARM64 JIT OP_STOREV_MEMBASE hazard).", LogLevel.Debug);
-                        break;
+                        // Pointer/update methods with ref struct locals cannot be patched directly on Mono ARM64,
+                        // so leave the method unpatched and map Game1.getMouseX/Y from Game1.updateActiveMenu instead.
+                        CallerScopedInputTypes.Add(current);
+                        Monitor.LogOnce($"[MenuAutoFit] Using caller-scoped input mapping for {current.FullName}.{method.Name} ({reason}).", LogLevel.Debug);
+                        continue;
                     }
 
                     if (current.Assembly != typeof(IClickableMenu).Assembly && !unsupported && UsesUnsafeGraphicsState(method))
@@ -401,6 +418,36 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
                 return true;
         }
         return false;
+    }
+
+    private static bool UsesCallerInputScope(Type type)
+    {
+        for (Type? cur = type; cur is not null && typeof(IClickableMenu).IsAssignableFrom(cur); cur = cur.BaseType)
+        {
+            if (CallerScopedInputTypes.Contains(cur))
+                return true;
+        }
+        return false;
+    }
+
+    private static void Prefix_UpdateActiveMenu(out ActiveScope? __state)
+    {
+        __state = null;
+        DiscoverActiveMenus();
+
+        if (CurrentScope is not null)
+            return;
+
+        IClickableMenu? menu = Game1.activeClickableMenu;
+        if (menu is null)
+            return;
+        if (menu is TitleMenu && TitleMenu.subMenu is not null)
+            menu = TitleMenu.subMenu;
+        while (menu.GetChildMenu() is { } child)
+            menu = child;
+
+        if (UsesCallerInputScope(menu.GetType()) && TryGetPresentedLayout(menu, out AutoFitLayout layout))
+            CurrentScope = __state = new ActiveScope(layout, menu);
     }
 
     private static bool IsUnsupportedType(Type type)
@@ -511,33 +558,121 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
         if (!ComponentFieldCache.TryGetValue(menuType, out FieldInfo[]? fields))
         {
             List<FieldInfo> collected = [];
+            List<FieldInfo> collectedLists = [];
             for (Type? t = menuType; t is not null && typeof(IClickableMenu).IsAssignableFrom(t); t = t.BaseType)
             {
                 foreach (FieldInfo f in t.GetFields(BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
                 {
                     if (typeof(ClickableComponent).IsAssignableFrom(f.FieldType))
                         collected.Add(f);
+                    else if (IsClickableComponentListType(f.FieldType))
+                        collectedLists.Add(f);
                 }
             }
             fields = collected.ToArray();
             ComponentFieldCache[menuType] = fields;
+            ComponentListFieldCache[menuType] = collectedLists.ToArray();
         }
 
+        Rectangle baseFrame = bounds;
         for (int i = 0; i < fields.Length; i++)
         {
-            if (fields[i].GetValue(menu) is ClickableComponent comp
-                && comp.visible
-                && comp.bounds.Width > 0
-                && comp.bounds.Height > 0
-                && comp.bounds.Width < 4096
-                && comp.bounds.Height < 4096)
+            if (fields[i].GetValue(menu) is ClickableComponent comp)
+                UnionVisibleComponent(ref bounds, baseFrame, comp, checkProximity: false);
+        }
+
+        if (ComponentListFieldCache.TryGetValue(menuType, out FieldInfo[]? listFields))
+        {
+            for (int i = 0; i < listFields.Length; i++)
             {
-                bounds = Rectangle.Union(bounds, comp.bounds);
+                if (listFields[i].GetValue(menu) is not IList list)
+                    continue;
+                int limit = Math.Min(list.Count, 32);
+                for (int j = 0; j < limit; j++)
+                {
+                    if (list[j] is ClickableComponent comp)
+                        UnionVisibleComponent(ref bounds, baseFrame, comp, checkProximity: true);
+                }
             }
+        }
+
+        if (UsesScrollBanner(menuType))
+        {
+            // PC mod menus commonly draw a SpriteText scroll banner above the frame (yPositionOnScreen - 64)
+            // and/or a footer hint just below the frame. Include that vertical envelope so the banner is never clipped.
+            bounds = new Rectangle(bounds.X, bounds.Y - 76, bounds.Width, bounds.Height + 100);
         }
 
         bounds.Inflate(16, 16);
         return AutoFitLayout.TryCompute(bounds, GetSafeUiViewport(), Config.MinScale, Config.MaxScale, out layout);
+    }
+
+    private static bool IsClickableComponentListType(Type type)
+    {
+        if (!typeof(IList).IsAssignableFrom(type))
+            return false;
+        if (type.IsArray)
+            return typeof(ClickableComponent).IsAssignableFrom(type.GetElementType());
+        if (type.IsGenericType)
+        {
+            Type[] args = type.GetGenericArguments();
+            return args.Length == 1 && typeof(ClickableComponent).IsAssignableFrom(args[0]);
+        }
+        return false;
+    }
+
+    private static void UnionVisibleComponent(ref Rectangle bounds, Rectangle baseFrame, ClickableComponent comp, bool checkProximity)
+    {
+        if (!comp.visible
+            || comp.bounds.Width <= 0
+            || comp.bounds.Height <= 0
+            || comp.bounds.Width >= 4096
+            || comp.bounds.Height >= 4096)
+            return;
+
+        if (checkProximity)
+        {
+            const int maxProtrusion = 256;
+            if (comp.bounds.Right < baseFrame.Left - maxProtrusion
+                || comp.bounds.Left > baseFrame.Right + maxProtrusion
+                || comp.bounds.Bottom < baseFrame.Top - maxProtrusion
+                || comp.bounds.Top > baseFrame.Bottom + maxProtrusion)
+                return;
+        }
+
+        bounds = Rectangle.Union(bounds, comp.bounds);
+    }
+
+    private static bool UsesScrollBanner(Type menuType)
+    {
+        if (ScrollBannerCache.TryGetValue(menuType, out bool cached))
+            return cached;
+
+        bool found = false;
+        try
+        {
+            MethodInfo? draw = AccessTools.Method(menuType, "draw", [typeof(SpriteBatch)]);
+            if (draw?.GetMethodBody() is not null)
+            {
+                foreach (CodeInstruction instruction in PatchProcessor.GetOriginalInstructions(draw))
+                {
+                    if (instruction.operand is MethodInfo target
+                        && target.DeclaringType == typeof(SpriteText)
+                        && target.Name.StartsWith("drawStringWithScroll", StringComparison.Ordinal))
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+            }
+        }
+        catch
+        {
+            found = false;
+        }
+
+        ScrollBannerCache[menuType] = found;
+        return found;
     }
 
     private static SpriteBatchState GetOrCreateBatchState(SpriteBatch batch)
