@@ -26,21 +26,16 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
     private const double LongPressEditSeconds = 0.55;
     private const int TapDebounceTicks = 6; // ~100ms anti-double-trigger guard (inspired by VirtualKeyboard)
 
-    // Native Minigames\TitleButtons wooden plaque frame (27x25).
-    // 9-slice border (L=5, R=5, T=6, B=6) + clean interior parchment sample (7,7,13,1)
-    // matches Stardew's Title Screen wooden buttons and auto-adapts to UI recolor mods.
-    private const int PlaqueSrcX = 52;
-    private const int PlaqueSrcY = 458;
-    private const int PlaqueSrcW = 27;
-    private const int PlaqueSrcH = 25;
-    private const int PlaqueSliceL = 5;
-    private const int PlaqueSliceR = 5;
-    private const int PlaqueSliceT = 6;
-    private const int PlaqueSliceB = 6;
-    private static readonly Color PressedTint = new(222, 196, 156);
-    private static readonly Color WarmWoodInk = new(143, 72, 44);
-    private static Texture2D? CachedTitleButtonsTexture;
-    private static bool TitleButtonsLoadFailed;
+    // Native Game1.menuTexture parchment 9-slice frame (0, 256, 60x60; 12px border + 36x36 light parchment center).
+    // Matches Stardew's crisp native menu boxes, gives high contrast for Game1.textColor, and auto-adapts to UI recolor mods.
+    private const int MenuBoxSrcX = 0;
+    private const int MenuBoxSrcY = 256;
+    private const int MenuBoxSrcSize = 60;
+    private const int MenuBoxSrcBorder = 12;
+    private const int MenuBoxSrcInner = MenuBoxSrcSize - MenuBoxSrcBorder * 2;
+    private static readonly Color PressedTint = new(226, 208, 178);
+    private static readonly Color ToggleActiveInk = new(165, 36, 22);
+    private static readonly Color TextHighlightTint = new(255, 245, 222);
 
     private static IMobileFixRegistry Registry = null!;
     private static IMonitor Monitor = null!;
@@ -481,22 +476,26 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
         if (font is null)
             return (baseSize, baseSize);
 
-        string keyHint = string.Join("+", btn.Spec.Keys);
+        string keyHint = btn.IsSmapiCommand ? "CMD" : string.Join("+", btn.Spec.Keys);
         string rawLabel = DisplayLabel(btn.Spec, keyHint);
         string label = ResolveRenderableLabel(font, rawLabel, keyHint);
-        if (string.IsNullOrEmpty(label) || label.Length <= 2)
+        if (string.IsNullOrEmpty(label))
             return (baseSize, baseSize);
 
         try
         {
             Vector2 measured = font.MeasureString(label);
-            // Keep comfortable readable scale (~0.72 * GlobalScale) and expand width for longer Chinese/multi-char labels
-            float targetScale = Math.Clamp(0.72f * Config.GlobalScale, 0.54f, 0.92f);
-            int horizontalChrome = Math.Max(22, baseSize / 3);
-            int desiredWidth = (int)MathF.Ceiling(measured.X * targetScale) + horizontalChrome;
-            int maxWidth = Math.Clamp((int)MathF.Round(baseSize * 3.0f), baseSize, 320);
-            int width = Math.Clamp(desiredWidth, baseSize, maxWidth);
-            return (width, baseSize);
+            // Render near 1:1 native smallFont scale so Chinese/Latin labels stay razor-sharp without downscale blur.
+            float targetScale = Math.Clamp(0.95f * Config.GlobalScale, 0.78f, 1.25f);
+            int border = Math.Clamp((int)MathF.Round(10f * Config.GlobalScale), 7, 14);
+            int desiredHeight = (int)MathF.Ceiling(measured.Y * targetScale) + border * 2 + 8;
+            int height = Math.Clamp(Math.Max(baseSize, desiredHeight), 48, 150);
+
+            int desiredWidth = (int)MathF.Ceiling(measured.X * targetScale) + border * 2 + 16;
+            int minWidth = height; // keep single-char keys clean and square
+            int maxWidth = Math.Clamp((int)MathF.Round(baseSize * 4.2f), minWidth, 420);
+            int width = Math.Clamp(desiredWidth, minWidth, maxWidth);
+            return (width, height);
         }
         catch
         {
@@ -950,27 +949,28 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
 
         try
         {
-            float baseAlpha = Math.Clamp(Config.Opacity + 0.14f, 0.45f, 1f);
-            Texture2D? plaqueTex = GetTitleButtonsTexture();
+            float boxAlpha = Math.Clamp(Config.Opacity + 0.16f, 0.55f, 1f);
+            Texture2D? menuTex = Game1.menuTexture;
+            Color inkColor = Game1.textColor;
 
-            // 1. Native TitleButtons wooden plaque keyboard toggle button (with physical press-down shift)
+            // 1. Crisp parchment keyboard toggle button (with physical press-down shift)
             bool togglePressed = ToggleTouchId != -1;
             Rectangle toggleRect = TogglePillBounds;
             if (togglePressed && !IsEditMode)
             {
-                toggleRect.Y += 3;
-                toggleRect.Height = Math.Max(1, toggleRect.Height - 3);
+                toggleRect.Y += 2;
+                toggleRect.Height = Math.Max(1, toggleRect.Height - 2);
             }
             Color toggleTint = IsEditMode
-                ? new Color(255, 224, 136)
+                ? new Color(255, 228, 146)
                 : (togglePressed
-                    ? PressedTint * Math.Max(baseAlpha, 0.95f)
-                    : (IsCollapsed ? new Color(228, 218, 204) * (baseAlpha * 0.68f) : Color.White * baseAlpha));
+                    ? PressedTint * Math.Max(boxAlpha, 0.96f)
+                    : (IsCollapsed ? new Color(242, 236, 226) * (boxAlpha * 0.78f) : Color.White * boxAlpha));
 
-            Rectangle toggleInner = DrawTitlePlaqueButton(sb, plaqueTex, toggleRect, toggleTint, drawHighlightOutline: IsEditMode);
-            DrawMiniKeyboardGlyph(sb, pixel, toggleInner, WarmWoodInk * (IsCollapsed ? 0.78f : 0.96f));
+            Rectangle toggleInner = DrawParchmentButton(sb, menuTex, toggleRect, toggleTint, drawHighlightOutline: IsEditMode);
+            DrawMiniKeyboardGlyph(sb, pixel, toggleInner, inkColor * (IsCollapsed ? 0.85f : 0.98f));
 
-            // 2. Expanded Virtual Key Buttons (matching TitleButtons wooden plaque style)
+            // 2. Expanded Virtual Key Buttons (crisp Stardew menu parchment + near-1:1 high-contrast text)
             if (!IsCollapsed)
             {
                 for (int i = 0; i < Buttons.Count; i++)
@@ -983,29 +983,26 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
                     Rectangle drawRect = btn.Bounds;
                     if (pressed)
                     {
-                        drawRect.Y += 3;
-                        drawRect.Height = Math.Max(1, drawRect.Height - 3);
+                        drawRect.Y += 2;
+                        drawRect.Height = Math.Max(1, drawRect.Height - 2);
                     }
 
                     Color tint;
                     if (IsEditMode)
-                        tint = new Color(255, 236, 168);
+                        tint = new Color(255, 238, 174);
                     else if (pressed)
-                        tint = PressedTint * Math.Max(baseAlpha, 0.96f);
+                        tint = PressedTint * Math.Max(boxAlpha, 0.98f);
                     else if (btn.IsToggled)
-                        tint = new Color(255, 224, 148) * Math.Max(baseAlpha, 0.95f);
+                        tint = new Color(255, 232, 162) * Math.Max(boxAlpha, 0.96f);
                     else
-                        tint = Color.Lerp(Color.White, btn.BaseColor, 0.10f) * baseAlpha;
+                        tint = Color.Lerp(Color.White, btn.BaseColor, 0.08f) * boxAlpha;
 
-                    Rectangle btnInner = DrawTitlePlaqueButton(sb, plaqueTex, drawRect, tint, drawHighlightOutline: IsEditMode);
+                    Rectangle btnInner = DrawParchmentButton(sb, menuTex, drawRect, tint, drawHighlightOutline: IsEditMode);
 
                     string keyHint = btn.IsSmapiCommand ? "CMD" : string.Join("+", btn.Spec.Keys);
                     string rawLabel = DisplayLabel(btn.Spec, keyHint);
                     string label = ResolveRenderableLabel(font, rawLabel, keyHint);
-                    string? subBadge = !string.Equals(label, keyHint, StringComparison.OrdinalIgnoreCase) && keyHint.Length <= 5
-                        ? ResolveRenderableLabel(font, keyHint, "")
-                        : null;
-                    DrawButtonLabel(sb, font, btnInner, label, subBadge, btn.Spec.Mode == ScreenKeyButtonMode.Toggle && btn.IsToggled);
+                    DrawButtonLabel(sb, font, btnInner, label, btn.Spec.Mode == ScreenKeyButtonMode.Toggle && btn.IsToggled, pressed);
                 }
             }
 
@@ -1018,9 +1015,9 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
                     Color.White * 0.98f
                 );
 
-                DrawStardewBarButton(sb, font, plaqueTex, EditSaveBtnBounds, new Color(185, 240, 185), ActiveEditBarAction == 1, ResolveRenderableLabel(font, UiText.Pick("保存布局", "儲存配置", "Save layout"), "SAVE"));
-                DrawStardewBarButton(sb, font, plaqueTex, EditResetBtnBounds, new Color(255, 226, 165), ActiveEditBarAction == 2, ResolveRenderableLabel(font, UiText.Pick("恢复默认", "恢復預設", "Reset"), "RESET"));
-                DrawStardewBarButton(sb, font, plaqueTex, EditCancelBtnBounds, Color.White, ActiveEditBarAction == 3, ResolveRenderableLabel(font, UiText.Pick("取消", "取消", "Cancel"), "CANCEL"));
+                DrawStardewBarButton(sb, font, menuTex, EditSaveBtnBounds, new Color(195, 245, 195), ActiveEditBarAction == 1, ResolveRenderableLabel(font, UiText.Pick("保存布局", "儲存配置", "Save layout"), "SAVE"));
+                DrawStardewBarButton(sb, font, menuTex, EditResetBtnBounds, new Color(255, 232, 175), ActiveEditBarAction == 2, ResolveRenderableLabel(font, UiText.Pick("恢复默认", "恢復預設", "Reset"), "RESET"));
+                DrawStardewBarButton(sb, font, menuTex, EditCancelBtnBounds, Color.White, ActiveEditBarAction == 3, ResolveRenderableLabel(font, UiText.Pick("取消", "取消", "Cancel"), "CANCEL"));
             }
         }
         catch
@@ -1029,29 +1026,10 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
         }
     }
 
-    private static Texture2D? GetTitleButtonsTexture()
-    {
-        if (CachedTitleButtonsTexture is not null && !CachedTitleButtonsTexture.IsDisposed)
-            return CachedTitleButtonsTexture;
-        if (TitleButtonsLoadFailed)
-            return null;
-
-        try
-        {
-            CachedTitleButtonsTexture = Game1.content?.Load<Texture2D>("Minigames\\TitleButtons");
-            return CachedTitleButtonsTexture;
-        }
-        catch
-        {
-            TitleButtonsLoadFailed = true;
-            return null;
-        }
-    }
-
-    private static Rectangle DrawTitlePlaqueButton(SpriteBatch sb, Texture2D? titleButtonsTex, Rectangle rect, Color tint, bool drawHighlightOutline)
+    private static Rectangle DrawParchmentButton(SpriteBatch sb, Texture2D? menuTex, Rectangle rect, Color tint, bool drawHighlightOutline)
     {
         Rectangle inner;
-        if (titleButtonsTex is null || titleButtonsTex.IsDisposed)
+        if (menuTex is null || menuTex.IsDisposed)
         {
             IClickableMenu.drawTextureBox(sb, rect.X, rect.Y, rect.Width, rect.Height, tint);
             int pad = Math.Max(8, Math.Min(rect.Width, rect.Height) / 6);
@@ -1059,30 +1037,30 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
         }
         else
         {
-            float px = MathF.Min(rect.Width / (float)PlaqueSrcW, rect.Height / (float)PlaqueSrcH);
-            int dL = Math.Clamp((int)MathF.Round(PlaqueSliceL * px), 5, Math.Max(5, rect.Width / 3));
-            int dR = Math.Clamp((int)MathF.Round(PlaqueSliceR * px), 5, Math.Max(5, rect.Width / 3));
-            int dT = Math.Clamp((int)MathF.Round(PlaqueSliceT * px), 6, Math.Max(6, rect.Height / 3));
-            int dB = Math.Clamp((int)MathF.Round(PlaqueSliceB * px), 6, Math.Max(6, rect.Height / 3));
-            int dMW = Math.Max(1, rect.Width - dL - dR);
-            int dMH = Math.Max(1, rect.Height - dT - dB);
+            int maxBorder = Math.Max(5, Math.Min(rect.Width, rect.Height) / 3);
+            int b = Math.Clamp((int)MathF.Round(10f * Config.GlobalScale), 7, Math.Min(14, maxBorder));
+            int dMW = Math.Max(1, rect.Width - b * 2);
+            int dMH = Math.Max(1, rect.Height - b * 2);
 
-            const int sMW = PlaqueSrcW - PlaqueSliceL - PlaqueSliceR;
-            const int sMH = PlaqueSrcH - PlaqueSliceT - PlaqueSliceB;
+            const int sB = MenuBoxSrcBorder;
+            const int sM = MenuBoxSrcInner;
+            const int sRight = MenuBoxSrcX + MenuBoxSrcSize - sB;
+            const int sBottom = MenuBoxSrcY + MenuBoxSrcSize - sB;
 
-            sb.Draw(titleButtonsTex, new Rectangle(rect.X, rect.Y, dL, dT), new Rectangle(PlaqueSrcX, PlaqueSrcY, PlaqueSliceL, PlaqueSliceT), tint);
-            sb.Draw(titleButtonsTex, new Rectangle(rect.X + dL, rect.Y, dMW, dT), new Rectangle(PlaqueSrcX + PlaqueSliceL, PlaqueSrcY, sMW, PlaqueSliceT), tint);
-            sb.Draw(titleButtonsTex, new Rectangle(rect.X + dL + dMW, rect.Y, dR, dT), new Rectangle(PlaqueSrcX + PlaqueSrcW - PlaqueSliceR, PlaqueSrcY, PlaqueSliceR, PlaqueSliceT), tint);
+            // 9-slice using Game1.menuTexture (0, 256, 60, 60) for crisp borders and clean light parchment interior
+            sb.Draw(menuTex, new Rectangle(rect.X, rect.Y, b, b), new Rectangle(MenuBoxSrcX, MenuBoxSrcY, sB, sB), tint);
+            sb.Draw(menuTex, new Rectangle(rect.X + b, rect.Y, dMW, b), new Rectangle(MenuBoxSrcX + sB, MenuBoxSrcY, sM, sB), tint);
+            sb.Draw(menuTex, new Rectangle(rect.X + b + dMW, rect.Y, b, b), new Rectangle(sRight, MenuBoxSrcY, sB, sB), tint);
 
-            sb.Draw(titleButtonsTex, new Rectangle(rect.X, rect.Y + dT, dL, dMH), new Rectangle(PlaqueSrcX, PlaqueSrcY + PlaqueSliceT, PlaqueSliceL, sMH), tint);
-            sb.Draw(titleButtonsTex, new Rectangle(rect.X + dL, rect.Y + dT, dMW, dMH), new Rectangle(PlaqueSrcX + 7, PlaqueSrcY + 7, 13, 1), tint);
-            sb.Draw(titleButtonsTex, new Rectangle(rect.X + dL + dMW, rect.Y + dT, dR, dMH), new Rectangle(PlaqueSrcX + PlaqueSrcW - PlaqueSliceR, PlaqueSrcY + PlaqueSliceT, PlaqueSliceR, sMH), tint);
+            sb.Draw(menuTex, new Rectangle(rect.X, rect.Y + b, b, dMH), new Rectangle(MenuBoxSrcX, MenuBoxSrcY + sB, sB, sM), tint);
+            sb.Draw(menuTex, new Rectangle(rect.X + b, rect.Y + b, dMW, dMH), new Rectangle(MenuBoxSrcX + sB, MenuBoxSrcY + sB, sM, sM), tint);
+            sb.Draw(menuTex, new Rectangle(rect.X + b + dMW, rect.Y + b, b, dMH), new Rectangle(sRight, MenuBoxSrcY + sB, sB, sM), tint);
 
-            sb.Draw(titleButtonsTex, new Rectangle(rect.X, rect.Y + dT + dMH, dL, dB), new Rectangle(PlaqueSrcX, PlaqueSrcY + PlaqueSrcH - PlaqueSliceB, PlaqueSliceL, PlaqueSliceB), tint);
-            sb.Draw(titleButtonsTex, new Rectangle(rect.X + dL, rect.Y + dT + dMH, dMW, dB), new Rectangle(PlaqueSrcX + PlaqueSliceL, PlaqueSrcY + PlaqueSrcH - PlaqueSliceB, sMW, PlaqueSliceB), tint);
-            sb.Draw(titleButtonsTex, new Rectangle(rect.X + dL + dMW, rect.Y + dT + dMH, dR, dB), new Rectangle(PlaqueSrcX + PlaqueSrcW - PlaqueSliceR, PlaqueSrcY + PlaqueSrcH - PlaqueSliceB, PlaqueSliceR, PlaqueSliceB), tint);
+            sb.Draw(menuTex, new Rectangle(rect.X, rect.Y + b + dMH, b, b), new Rectangle(MenuBoxSrcX, sBottom, sB, sB), tint);
+            sb.Draw(menuTex, new Rectangle(rect.X + b, rect.Y + b + dMH, dMW, b), new Rectangle(MenuBoxSrcX + sB, sBottom, sM, sB), tint);
+            sb.Draw(menuTex, new Rectangle(rect.X + b + dMW, rect.Y + b + dMH, b, b), new Rectangle(sRight, sBottom, sB, sB), tint);
 
-            inner = new Rectangle(rect.X + dL, rect.Y + dT, dMW, dMH);
+            inner = new Rectangle(rect.X + b, rect.Y + b, dMW, dMH);
         }
 
         if (drawHighlightOutline && Game1.staminaRect is not null)
@@ -1098,56 +1076,51 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
         return inner;
     }
 
-    private static void DrawStardewBarButton(SpriteBatch sb, SpriteFont font, Texture2D? plaqueTex, Rectangle rect, Color tint, bool pressed, string text)
+    private static void DrawStardewBarButton(SpriteBatch sb, SpriteFont font, Texture2D? menuTex, Rectangle rect, Color tint, bool pressed, string text)
     {
         Rectangle r = rect;
         if (pressed)
         {
-            r.Y += 3;
-            r.Height = Math.Max(1, r.Height - 3);
+            r.Y += 2;
+            r.Height = Math.Max(1, r.Height - 2);
         }
 
         Color effectiveTint = pressed
-            ? (tint == Color.White ? PressedTint : tint * 0.82f)
+            ? (tint == Color.White ? PressedTint : tint * 0.85f)
             : tint;
 
-        Rectangle inner = DrawTitlePlaqueButton(sb, plaqueTex, r, effectiveTint, drawHighlightOutline: false);
+        Rectangle inner = DrawParchmentButton(sb, menuTex, r, effectiveTint, drawHighlightOutline: false);
 
         Vector2 size = font.MeasureString(text);
-        float scale = Math.Clamp(MathF.Min((inner.Width - 8f) / MathF.Max(1f, size.X), (inner.Height - 4f) / MathF.Max(1f, size.Y)), 0.42f, 0.80f);
-        Vector2 pos = new(inner.X + (inner.Width - size.X * scale) * 0.5f, inner.Y + (inner.Height - size.Y * scale) * 0.5f);
-        sb.DrawString(font, text, pos, Color.SaddleBrown, 0f, Vector2.Zero, scale, SpriteEffects.None, 1f);
+        float scale = Math.Clamp(MathF.Min((inner.Width - 6f) / MathF.Max(1f, size.X), (inner.Height - 2f) / MathF.Max(1f, size.Y)), 0.50f, 0.90f);
+        Vector2 pos = new(
+            MathF.Round(inner.X + (inner.Width - size.X * scale) * 0.5f),
+            MathF.Round(inner.Y + (inner.Height - size.Y * scale) * 0.5f)
+        );
+        sb.DrawString(font, text, pos, Game1.textColor, 0f, Vector2.Zero, scale, SpriteEffects.None, 1f);
     }
 
-    private static void DrawButtonLabel(SpriteBatch sb, SpriteFont font, Rectangle innerRect, string label, string? subBadge, bool toggleActive)
+    private static void DrawButtonLabel(SpriteBatch sb, SpriteFont font, Rectangle innerRect, string label, bool toggleActive, bool pressed)
     {
         if (string.IsNullOrEmpty(label))
             return;
 
         Vector2 textSize = font.MeasureString(label);
         float maxW = Math.Max(8f, innerRect.Width - 6f);
-        float maxH = string.IsNullOrEmpty(subBadge) ? Math.Max(8f, innerRect.Height - 6f) : innerRect.Height * 0.62f;
-        float scale = MathF.Min(0.95f, MathF.Min(maxW / MathF.Max(1f, textSize.X), maxH / MathF.Max(1f, textSize.Y)));
-        scale = Math.Clamp(scale, 0.36f, 0.95f);
+        float maxH = Math.Max(8f, innerRect.Height - 4f);
+        float preferredMax = Math.Clamp(1.05f * Config.GlobalScale, 0.85f, 1.35f);
+        float scale = MathF.Min(preferredMax, MathF.Min(maxW / MathF.Max(1f, textSize.X), maxH / MathF.Max(1f, textSize.Y)));
+        scale = Math.Clamp(scale, 0.45f, preferredMax);
 
-        float centerYOffset = string.IsNullOrEmpty(subBadge) ? 0f : -innerRect.Height * 0.14f;
+        // Snap to integer pixels so CJK & Latin glyphs stay sharp on mobile screens.
         Vector2 pos = new(
-            innerRect.X + (innerRect.Width - textSize.X * scale) * 0.5f,
-            innerRect.Y + (innerRect.Height - textSize.Y * scale) * 0.5f + centerYOffset
+            MathF.Round(innerRect.X + (innerRect.Width - textSize.X * scale) * 0.5f),
+            MathF.Round(innerRect.Y + (innerRect.Height - textSize.Y * scale) * 0.5f)
         );
-        Color ink = toggleActive ? new Color(168, 48, 28) : WarmWoodInk;
+        float textAlpha = pressed ? 1f : 0.98f;
+        Color ink = (toggleActive ? ToggleActiveInk : Game1.textColor) * textAlpha;
+        sb.DrawString(font, label, new Vector2(pos.X + 1f, pos.Y + 1f), TextHighlightTint * 0.42f, 0f, Vector2.Zero, scale, SpriteEffects.None, 1f);
         sb.DrawString(font, label, pos, ink, 0f, Vector2.Zero, scale, SpriteEffects.None, 1f);
-
-        if (!string.IsNullOrEmpty(subBadge))
-        {
-            Vector2 badgeSize = font.MeasureString(subBadge);
-            float badgeScale = Math.Clamp(MathF.Min((innerRect.Width - 6f) / MathF.Max(1f, badgeSize.X), (innerRect.Height * 0.30f) / MathF.Max(1f, badgeSize.Y)), 0.28f, 0.46f);
-            Vector2 badgePos = new(
-                innerRect.X + (innerRect.Width - badgeSize.X * badgeScale) * 0.5f,
-                innerRect.Bottom - badgeSize.Y * badgeScale - 2f
-            );
-            sb.DrawString(font, subBadge, badgePos, new Color(143, 72, 44) * 0.85f, 0f, Vector2.Zero, badgeScale, SpriteEffects.None, 1f);
-        }
     }
 
     private static void DrawMiniKeyboardGlyph(SpriteBatch sb, Texture2D pixel, Rectangle innerRect, Color tint)
