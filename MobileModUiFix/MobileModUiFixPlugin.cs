@@ -73,6 +73,7 @@ public sealed class MobileModUiFixPlugin : IMobileFixPlugin
         bool cutsceneSkipEnabled = config.EnlargeCutsceneSkip && CutsceneSkipAdapter.ApplyPatches(harmony, registry.Monitor);
         ClipboardEnabled = ClipboardAdapter.ApplyPatches(harmony, registry.Monitor);
         TouchScrollAdapter.Init(registry.Monitor);
+        AlternativeTexturesToolGuard.Init(harmony, registry.Monitor);
 
         if (config.EnableTextInput || config.EnableBackButton)
         {
@@ -125,6 +126,7 @@ public sealed class MobileModUiFixPlugin : IMobileFixPlugin
     {
         if (IsResetPending)
             return;
+        AlternativeTexturesToolGuard.ObserveTouch(__result);
         if (BackButtonEnabled && BackButtonAdapter.HandleTouch(ref __result))
             return;
         if (TextInputEnabled)
@@ -141,8 +143,10 @@ public sealed class MobileModUiFixPlugin : IMobileFixPlugin
             if (BackButtonEnabled)
                 BackButtonAdapter.Reset();
             TouchScrollAdapter.Reset();
+            AlternativeTexturesToolGuard.Reset();
         }
 
+        AlternativeTexturesToolGuard.Update();
         if (BackButtonEnabled)
             BackButtonAdapter.Update();
         if (TextInputEnabled)
