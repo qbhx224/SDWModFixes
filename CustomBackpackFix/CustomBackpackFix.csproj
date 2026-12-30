@@ -3,4 +3,10 @@
     <Description>Custom Backpack Framework 安卓触控翻页与兼容性适配</Description>
     <AssemblyName>CustomBackpackFix</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="xTile">
+      <HintPath>..\..\SMAPI-Android\src\DependenciesDll\xTile.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
 </Project>

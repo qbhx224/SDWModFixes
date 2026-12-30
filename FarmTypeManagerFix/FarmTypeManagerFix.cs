@@ -13,6 +13,7 @@ namespace SDWModFixes;
 public sealed class FarmTypeManagerFix : IMobileFixPlugin
 {
     static IMonitor Monitor = null!;
+    static IMobileFixRegistry Registry = null!;
     static MethodInfo? JsonSerializeMethod;
 
     [ThreadStatic] static int FtmWriteScopeDepth;
@@ -23,6 +24,7 @@ public sealed class FarmTypeManagerFix : IMobileFixPlugin
 
     public void Init(IMobileFixRegistry registry)
     {
+        Registry = registry;
         Monitor = registry.Monitor;
         registry.RegisterOnModLoaded(DllNames.FarmTypeManager, OnAsmLoaded);
     }
@@ -44,14 +46,19 @@ public sealed class FarmTypeManagerFix : IMobileFixPlugin
     static void ApplyFix(Assembly ftm)
     {
         Monitor.Log("Start patching fix");
-        Harmony harmony = new Harmony(nameof(FarmTypeManagerFix));
+        Harmony harmony = Registry.CreateHarmony("SDWModFixes.FarmTypeManagerFix");
 
         Type? HarmonyPatch_OptimizeMonsterCode = ftm.GetType("FarmTypeManager.ModEntry+HarmonyPatch_OptimizeMonsterCode");
-        MethodInfo ApplyPatch_Original = AccessTools.Method(HarmonyPatch_OptimizeMonsterCode, "ApplyPatch");
-        harmony.Patch(
-            original: ApplyPatch_Original,
-            prefix: AccessTools.Method(typeof(FarmTypeManagerFix), nameof(ApplyPatch_EmptyImpl))
-        );
+        MethodInfo? ApplyPatch_Original = HarmonyPatch_OptimizeMonsterCode is not null
+            ? AccessTools.Method(HarmonyPatch_OptimizeMonsterCode, "ApplyPatch")
+            : null;
+        if (ApplyPatch_Original is not null)
+        {
+            harmony.Patch(
+                original: ApplyPatch_Original,
+                prefix: AccessTools.Method(typeof(FarmTypeManagerFix), nameof(ApplyPatch_EmptyImpl))
+            );
+        }
 
         Monitor.Log($"Applying Harmony patch \"{nameof(FarmTypeManagerFix)}\": prefixing SDV method \"Monster.findPlayer\".", LogLevel.Trace);
         harmony.Patch(
@@ -125,8 +132,9 @@ public sealed class FarmTypeManagerFix : IMobileFixPlugin
         }
     }
 
-    static void FtmWriteScope_Prefix()
+    static void FtmWriteScope_Prefix(out bool __state)
     {
+        __state = true;
         if (FtmWriteScopeDepth == 0)
         {
             UnchangedJsonFiles = 0;
@@ -135,8 +143,11 @@ public sealed class FarmTypeManagerFix : IMobileFixPlugin
         FtmWriteScopeDepth++;
     }
 
-    static void FtmWriteScope_Finalizer()
+    static void FtmWriteScope_Finalizer(bool __state)
     {
+        if (!__state)
+            return;
+
         if (FtmWriteScopeDepth > 0)
             FtmWriteScopeDepth--;
 

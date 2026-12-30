@@ -1475,8 +1475,12 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
                     {
                         EventSavingField = AccessTools.Field(SCoreEventManagerField.FieldType, "Saving");
                         EventSavedField = AccessTools.Field(SCoreEventManagerField.FieldType, "Saved");
-                        RaiseSavingEmptyMethod = EventSavingField is not null ? AccessTools.Method(EventSavingField.FieldType, "RaiseEmpty") : null;
-                        RaiseSavedEmptyMethod = EventSavedField is not null ? AccessTools.Method(EventSavedField.FieldType, "RaiseEmpty") : null;
+                        RaiseSavingEmptyMethod = EventSavingField is not null
+                            ? AccessTools.Method(EventSavingField.FieldType, "Raise", [typeof(StardewModdingAPI.Events.SavingEventArgs)])
+                            : null;
+                        RaiseSavedEmptyMethod = EventSavedField is not null
+                            ? AccessTools.Method(EventSavedField.FieldType, "Raise", [typeof(StardewModdingAPI.Events.SavedEventArgs)])
+                            : null;
                     }
                 }
             }
@@ -1490,13 +1494,13 @@ public sealed class SmartSaveBackup : IMobileFixPlugin
             {
                 object? savingEvt = EventSavingField?.GetValue(eventMgr);
                 if (savingEvt is not null && RaiseSavingEmptyMethod is not null)
-                    RaiseSavingEmptyMethod.Invoke(savingEvt, null);
+                    RaiseSavingEmptyMethod.Invoke(savingEvt, [new StardewModdingAPI.Events.SavingEventArgs()]);
             }
             else
             {
                 object? savedEvt = EventSavedField?.GetValue(eventMgr);
                 if (savedEvt is not null && RaiseSavedEmptyMethod is not null)
-                    RaiseSavedEmptyMethod.Invoke(savedEvt, null);
+                    RaiseSavedEmptyMethod.Invoke(savedEvt, [new StardewModdingAPI.Events.SavedEventArgs()]);
             }
         }
         catch (Exception ex)

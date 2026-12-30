@@ -445,9 +445,23 @@ public sealed class MenuAutoFitPlugin : IMobileFixPlugin
             menu = TitleMenu.subMenu;
         while (menu.GetChildMenu() is { } child)
             menu = child;
+        if (menu is GameMenu gameMenu && gameMenu.GetCurrentPage() is { } page && IsEligibleModMenu(page.GetType()))
+            menu = page;
 
         if (UsesCallerInputScope(menu.GetType()) && TryGetPresentedLayout(menu, out AutoFitLayout layout))
             CurrentScope = __state = new ActiveScope(layout, menu);
+    }
+
+    /// <summary>Maps a screen UI coordinate into a scaled menu's logical coordinate space if MenuAutoFit is actively presenting it.</summary>
+    public static bool TryMapScreenToLogical(IClickableMenu menu, Vector2 screenPos, out Vector2 logicalPos)
+    {
+        if (TryGetPresentedLayout(menu, out AutoFitLayout layout))
+        {
+            logicalPos = layout.ScreenToLogical(screenPos.X, screenPos.Y);
+            return true;
+        }
+        logicalPos = screenPos;
+        return false;
     }
 
     private static bool IsUnsupportedType(Type type)

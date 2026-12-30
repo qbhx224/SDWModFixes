@@ -49,9 +49,15 @@ internal static class BackButtonAdapter
     }
 
     private static bool IsSupportedMenu(IClickableMenu menu)
-        => menu.GetType().Assembly != typeof(IClickableMenu).Assembly
-            && menu is not (DialogueBox or BobberBar or TitleMenu or LoadGameMenu or CharacterCustomization
-                or ItemGrabMenu or ShopMenu or GameMenu or Billboard or SpecialOrdersBoard or MineElevatorMenu or MenuWithInventory);
+    {
+        Type menuType = menu.GetType();
+        if (menuType.Assembly == typeof(IClickableMenu).Assembly)
+            return false;
+        if (string.Equals(menuType.Assembly.GetName().Name, "MobileCoopEnhancer", StringComparison.OrdinalIgnoreCase))
+            return false;
+        return menu is not (DialogueBox or BobberBar or TitleMenu or LoadGameMenu or CharacterCustomization
+            or ItemGrabMenu or ShopMenu or GameMenu or Billboard or SpecialOrdersBoard or MineElevatorMenu or MenuWithInventory);
+    }
 
     private static void Postfix_ComponentDraw(ClickableTextureComponent __instance)
     {

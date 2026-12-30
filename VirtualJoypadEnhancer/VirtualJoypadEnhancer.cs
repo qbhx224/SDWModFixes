@@ -1497,10 +1497,14 @@ public sealed class VirtualJoypadEnhancer : IMobileFixPlugin
 
         if (Game1.onScreenMenus is { } menus)
         {
+            int maxHudW = (int)(Game1.uiViewport.Width * 0.7f);
+            int maxHudH = (int)(Game1.uiViewport.Height * 0.7f);
             for (int i = 0; i < menus.Count; i++)
             {
                 IClickableMenu? menu = menus[i];
-                if (menu == null || ReferenceEquals(menu, joypad))
+                if (menu == null || ReferenceEquals(menu, joypad) || menu.width <= 0 || menu.height <= 0)
+                    continue;
+                if (menu.width >= maxHudW || menu.height >= maxHudH)
                     continue;
                 if (menu.isWithinBounds(x, y))
                     return true;

@@ -1,0 +1,16 @@
+{
+  "name": "光影模组移动优化（SDV-Radiance）",
+  "version": "2.0.0",
+  "targetModId": "phuicmt.SDVRadiance",
+  "description": "装了 SDV-Radiance 光影模组必开：针对手机 GPU（Adreno/Mali/Immortalis/Xclipse 等）注入移动版着色器、TBDR 带宽与选择性 fp16 优化、水面倒影节流、三档 GPU 自动分级与内存上限保护，大幅提升帧率并修复切后台黑屏与 Soft4x 贴图错位。",
+  "i18n": {
+    "zh_Hant": {
+      "name": "光影模組行動最佳化（SDV-Radiance）",
+      "description": "裝了 SDV-Radiance 光影模組必開：針對手機 GPU（Adreno/Mali/Immortalis/Xclipse 等）注入行動版著色器、TBDR 頻寬與選擇性 fp16 最佳化、水面反射節流、三檔 GPU 自動分級與記憶體上限保護，大幅提升幀率並修復切背景黑畫面與 Soft4x 貼圖錯位。"
+    },
+    "en": {
+      "name": "SDV-Radiance mobile optimizer",
+      "description": "Recommended for SDV-Radiance. Injects mobile shader variants, TBDR DiscardContents, selective fp16 blur passes, water reflection throttling, 3-tier mobile GPU scaling, memory caps, background resume recovery, and Android Soft4x sprite-swap protection."
+    }
+  }
+}

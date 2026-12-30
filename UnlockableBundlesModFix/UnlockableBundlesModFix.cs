@@ -18,7 +18,7 @@ public sealed class UnlockableBundlesModFix : IMobileFixPlugin
     public void Init(IMobileFixRegistry registry)
     {
         Monitor = registry.Monitor;
-        registry.RegisterOnModLoaded(DllNames.UnlockableBundles, OnModLoaded);
+        registry.RegisterOnModLoaded(DllNames.UnlockableBundles, asm => OnModLoaded(asm, registry));
         registry.RegisterOnPostModEntry(DllNames.UnlockableBundles, OnPostModEntry);
     }
 
@@ -34,11 +34,11 @@ public sealed class UnlockableBundlesModFix : IMobileFixPlugin
         Monitor.Log("Unpatched: " + postfix);
     }
 
-    private static void OnModLoaded(Assembly assembly)
+    private static void OnModLoaded(Assembly assembly, IMobileFixRegistry registry)
     {
         Monitor.Log("[ModFixPlugin] Start UnlockableBundlesModFix");
 
-        var harmony = new Harmony("SDWModFixes.UnlockableBundlesModFix");
+        var harmony = registry.CreateHarmony("SDWModFixes.UnlockableBundlesModFix");
         try
         {
             ModConstructorPostfix = assembly.GetType("Unlockable_Bundles.Lib._InventoryPage") is { } modPage

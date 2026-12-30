@@ -199,13 +199,17 @@ public sealed class LookupAnythingFix : IMobileFixPlugin
         }
     }
 
-    private static void Prefix_DrawMenu(IClickableMenu __0, out DrawClip __state)
+    private static void Prefix_DrawMenu(IClickableMenu __0, out (bool Entered, DrawClip Previous) __state)
     {
-        __state = Clip;
+        __state = (true, Clip);
         Clip = new DrawClip { Active = GetScrollMenu(__0) is not null };
     }
 
-    private static void Finalizer_DrawMenu(DrawClip __state) => Clip = __state;
+    private static void Finalizer_DrawMenu((bool Entered, DrawClip Previous) __state)
+    {
+        if (__state.Entered)
+            Clip = __state.Previous;
+    }
 
     private static void Prefix_SetScissor(GraphicsDevice __instance, ref Rectangle __0)
     {
@@ -510,8 +514,23 @@ public sealed class LookupAnythingFix : IMobileFixPlugin
 
     private static bool IsOverWorldControls(Vector2 position)
     {
-        if (Game1.onScreenMenus is { } menus && menus.Any(menu => menu.isWithinBounds((int)position.X, (int)position.Y)))
-            return true;
+        if (Game1.onScreenMenus is { } menus)
+        {
+            int maxHudW = (int)(Game1.uiViewport.Width * 0.7f);
+            int maxHudH = (int)(Game1.uiViewport.Height * 0.7f);
+            int px = (int)position.X;
+            int py = (int)position.Y;
+            for (int i = 0; i < menus.Count; i++)
+            {
+                IClickableMenu? menu = menus[i];
+                if (menu is null || menu.width <= 0 || menu.height <= 0)
+                    continue;
+                if (menu.width >= maxHudW || menu.height >= maxHudH)
+                    continue;
+                if (menu.isWithinBounds(px, py))
+                    return true;
+            }
+        }
 
         if (Game1.virtualJoypad is not { showJoypad: true } joypad)
             return false;

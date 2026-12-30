@@ -552,8 +552,8 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
     {
         if (__result.Count == 0)
         {
-            if (DrainingTouchIds.Count > 0)
-                DrainingTouchIds.Clear();
+            if (HasAnyActiveOverlayTouch() || DrainingTouchIds.Count > 0)
+                ResetTransientTouchState(clearDraining: true);
             return;
         }
 
@@ -1243,6 +1243,18 @@ public sealed class ScreenKeyOverlayPlugin : IMobileFixPlugin
         return button is SButton.LeftShift or SButton.RightShift
             or SButton.LeftControl or SButton.RightControl
             or SButton.LeftAlt or SButton.RightAlt;
+    }
+
+    private static bool HasAnyActiveOverlayTouch()
+    {
+        if (ToggleTouchId != -1 || EditBarTouchId != -1)
+            return true;
+        for (int i = 0; i < Buttons.Count; i++)
+        {
+            if (Buttons[i].ActiveTouchId != -1 || Buttons[i].IsPressed)
+                return true;
+        }
+        return false;
     }
 
     private static void ResetTransientTouchState(bool clearDraining)

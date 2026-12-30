@@ -14,4 +14,5 @@ public static class DllNames
     public const string CjbItemSpawner = "CJBItemSpawner.dll";
     public const string LookupAnything = "LookupAnything.dll";
     public const string MobilePhone = "MobilePhone.dll";
+    public const string SdvRadiance = "SDV-Radiance.dll";
 }

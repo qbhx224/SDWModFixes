@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>SDV-Radiance 光影模组安卓移动端性能优化与兼容修复</Description>
+    <AssemblyName>SdvRadianceFix</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\MobilePatch.cs" Link="MobilePatch.cs" />
+    <EmbeddedResource Include="Assets\*.mgfxo" LogicalName="SDWModFixes.SdvRadianceFix.Assets.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

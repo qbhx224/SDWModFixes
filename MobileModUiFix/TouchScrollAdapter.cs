@@ -65,8 +65,9 @@ internal static class TouchScrollAdapter
         if (TextInputAdapter.IsPointInVisibleBox(position) || IsCatalogueDropdownOpen(menu))
             return false;
 
+        Vector2 logicalPosition = MapScreenToMenuLogical(menu, position);
         Rectangle menuBounds = new(menu.xPositionOnScreen, menu.yPositionOnScreen, menu.width, menu.height);
-        if (!menuBounds.Contains((int)position.X, (int)position.Y))
+        if (!menuBounds.Contains((int)logicalPosition.X, (int)logicalPosition.Y))
             return false;
 
         ActiveMenu = menu;
@@ -75,6 +76,36 @@ internal static class TouchScrollAdapter
         Touch.Start(touch);
         Touch.Consume(ref touches, touch);
         return true;
+    }
+
+    private static bool AutoFitMapperResolved;
+    private static System.Reflection.MethodInfo? AutoFitMapMethod;
+
+    private static Vector2 MapScreenToMenuLogical(IClickableMenu menu, Vector2 screenPosition)
+    {
+        try
+        {
+            if (!AutoFitMapperResolved)
+            {
+                AutoFitMapperResolved = true;
+                Type? autoFitType = AppDomain.CurrentDomain.GetAssemblies()
+                    .Select(a => a.GetType("SDWModFixes.MenuAutoFitPlugin", throwOnError: false))
+                    .FirstOrDefault(t => t is not null);
+                AutoFitMapMethod = autoFitType?.GetMethod(
+                    "TryMapScreenToLogical",
+                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+            }
+
+            if (AutoFitMapMethod is not null)
+            {
+                object?[] args = [menu, screenPosition, default(Vector2)];
+                if (AutoFitMapMethod.Invoke(null, args) is true && args[2] is Vector2 mapped)
+                    return mapped;
+            }
+        }
+        catch { }
+
+        return screenPosition;
     }
 
     private static void UpdateSwipe(ref TouchCollection touches, TouchLocation touch)

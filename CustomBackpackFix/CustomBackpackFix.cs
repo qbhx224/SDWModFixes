@@ -530,7 +530,9 @@ public sealed class CustomBackpackFix : IMobileFixPlugin
         const int arrowH = 48;
         int midY = (topEdge + bottomEdge) / 2;
 
-        int viewportW = Game1.graphics?.GraphicsDevice?.Viewport.Width ?? (menu.xPositionOnScreen + menu.width + 64);
+        int viewportW = Game1.uiViewport.Width > 0
+            ? Game1.uiViewport.Width
+            : (menu.xPositionOnScreen + menu.width + 64);
         int x = rightEdge + 12;
         if (x + arrowW > viewportW - 8)
             x = Math.Max(8, rightEdge - arrowW - 4);
@@ -538,8 +540,7 @@ public sealed class CustomBackpackFix : IMobileFixPlugin
         // Avoid overlapping menu's own organize/trash buttons if they sit right beside the grid
         if (menu.showOrganizeButton && menu.organizeButton != null && menu.organizeButton.bounds.Intersects(new XnaRect(x, midY - 64, arrowW, 128)))
             x = Math.Max(8, menu.organizeButton.bounds.Right + 10);
-        if (x + arrowW > viewportW - 8)
-            x = Math.Max(8, rightEdge + 6);
+        x = Math.Clamp(x, 8, Math.Max(8, viewportW - arrowW - 8));
 
         upBounds = new XnaRect(x, midY - arrowH - 16, arrowW, arrowH);
         downBounds = new XnaRect(x, midY + 16, arrowW, arrowH);

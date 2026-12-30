@@ -32,11 +32,8 @@ public sealed class MobileModUiFixPlugin : IMobileFixPlugin
 
         registry.RegisterOnCorePatched(_ => ApplyPatches(registry, config));
         ModDrawCompatAdapter.Register(registry);
-        if (config.EnableTextInput || config.EnableBackButton)
-        {
-            registry.RegisterOnGameUpdating(OnGameUpdating);
-            registry.OnLifecycleChanged += OnLifecycleChanged;
-        }
+        registry.RegisterOnGameUpdating(OnGameUpdating);
+        registry.OnLifecycleChanged += OnLifecycleChanged;
         if (config.EnableBackButton)
             registry.OnRenderedStep += OnRenderedStep;
     }
@@ -75,14 +72,16 @@ public sealed class MobileModUiFixPlugin : IMobileFixPlugin
         TouchScrollAdapter.Init(registry.Monitor);
         AlternativeTexturesToolGuard.Init(harmony, registry.Monitor);
 
-        if (config.EnableTextInput || config.EnableBackButton)
+        var patch = new MobilePatch(harmony, registry.Monitor, typeof(MobileModUiFixPlugin));
+        bool touchPatched = patch.Apply(
+            AccessTools.Method(typeof(TouchPanel), nameof(TouchPanel.GetState), Type.EmptyTypes),
+            postfix: nameof(Postfix_TouchState));
+
+        if ((config.EnableTextInput || config.EnableBackButton) && touchPatched)
         {
-            var patch = new MobilePatch(harmony, registry.Monitor, typeof(MobileModUiFixPlugin));
             // The runner includes SMAPI overlays drawn after the active menu.
             if (patch.Apply(AccessTools.DeclaredMethod(typeof(GameRunner), "Draw", [typeof(GameTime)]),
-                    prefix: nameof(Prefix_DrawFrame), finalizer: nameof(Finalizer_DrawFrame))
-                && patch.Apply(AccessTools.Method(typeof(TouchPanel), nameof(TouchPanel.GetState), Type.EmptyTypes),
-                    postfix: nameof(Postfix_TouchState)))
+                    prefix: nameof(Prefix_DrawFrame), finalizer: nameof(Finalizer_DrawFrame)))
             {
                 TextInputEnabled = config.EnableTextInput && TextInputAdapter.ApplyPatches(harmony, registry.Monitor);
                 BackButtonEnabled = config.EnableBackButton && BackButtonAdapter.ApplyPatches(harmony, registry.Monitor);
@@ -103,8 +102,9 @@ public sealed class MobileModUiFixPlugin : IMobileFixPlugin
         return menu;
     }
 
-    private static void Prefix_DrawFrame()
+    private static void Prefix_DrawFrame(out bool __state)
     {
+        __state = true;
         IsDrawingFrame = true;
         if (TextInputEnabled)
             TextInputAdapter.BeginFrame();
@@ -112,8 +112,10 @@ public sealed class MobileModUiFixPlugin : IMobileFixPlugin
             BackButtonAdapter.BeginFrame();
     }
 
-    private static void Finalizer_DrawFrame(Exception? __exception)
+    private static void Finalizer_DrawFrame(Exception? __exception, bool __state)
     {
+        if (!__state)
+            return;
         IsDrawingFrame = false;
         if (TextInputEnabled)
             TextInputAdapter.EndFrame(__exception is null);
