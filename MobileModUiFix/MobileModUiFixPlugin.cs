@@ -69,6 +69,7 @@ public sealed class MobileModUiFixPlugin : IMobileFixPlugin
         Harmony harmony = registry.CreateHarmony("SDWModFixes.MobileModUiFix");
         bool cutsceneSkipEnabled = config.EnlargeCutsceneSkip && CutsceneSkipAdapter.ApplyPatches(harmony, registry.Monitor);
         ClipboardEnabled = ClipboardAdapter.ApplyPatches(harmony, registry.Monitor);
+        bool emoteCustomizeEnabled = EmoteMenuAdapter.ApplyPatches(harmony, registry.Monitor);
         TouchScrollAdapter.Init(registry.Monitor);
         AlternativeTexturesToolGuard.Init(harmony, registry.Monitor);
 
@@ -88,7 +89,7 @@ public sealed class MobileModUiFixPlugin : IMobileFixPlugin
             }
         }
 
-        registry.Monitor.Log($"[MobileModUiFix] Active (textInput={TextInputEnabled}, backButton={BackButtonEnabled}, cutsceneSkip={cutsceneSkipEnabled}, clipboard={ClipboardEnabled}).", LogLevel.Trace);
+        registry.Monitor.Log($"[MobileModUiFix] Active (textInput={TextInputEnabled}, backButton={BackButtonEnabled}, cutsceneSkip={cutsceneSkipEnabled}, clipboard={ClipboardEnabled}, emoteCustomize={emoteCustomizeEnabled}).", LogLevel.Trace);
     }
 
     internal static IClickableMenu? GetFrontMenu()
@@ -146,6 +147,7 @@ public sealed class MobileModUiFixPlugin : IMobileFixPlugin
                 BackButtonAdapter.Reset();
             TouchScrollAdapter.Reset();
             AlternativeTexturesToolGuard.Reset();
+            EmoteMenuAdapter.Reset();
         }
 
         AlternativeTexturesToolGuard.Update();

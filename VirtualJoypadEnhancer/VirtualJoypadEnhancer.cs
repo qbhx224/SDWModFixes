@@ -161,7 +161,14 @@ public sealed class VirtualJoypadEnhancer : IMobileFixPlugin
             prefix: nameof(Prefix_SlingshotPerformFire));
 
         registry.OnLifecycleChanged += OnLifecycleChanged;
-        Monitor.Log($"[VirtualJoypadEnhancer] Initialized (mode={Config.JoypadMode}, style={Config.VisualStyle}, smartA={Config.SmartContextTool}, hideIdle={Config.HideIdleFloating}).", LogLevel.Info);
+        registry.OnRenderedStep += OnRenderedStep;
+        Monitor.Log($"[VirtualJoypadEnhancer] Initialized (mode={Config.JoypadMode}, style={Config.VisualStyle}, smartA={Config.SmartContextTool}, hideIdle={Config.HideIdleFloating}, virtualCursor={Config.EnableVirtualCursor}).", LogLevel.Info);
+    }
+
+    private static void OnRenderedStep(MobileRenderStep step)
+    {
+        if (step == MobileRenderStep.Overlays && Config.EnableVirtualCursor)
+            VirtualCursorController.DrawCursorOverlay();
     }
 
     private static void OnLifecycleChanged(AndroidLifecycleEvent evt)
@@ -191,6 +198,7 @@ public sealed class VirtualJoypadEnhancer : IMobileFixPlugin
         SmartPreviewItem = null;
         HasActiveBase = false;
         HasActiveDirection = false;
+        VirtualCursorController.Reset();
     }
 
     private static void ReloadConfig(bool force)
@@ -839,6 +847,7 @@ public sealed class VirtualJoypadEnhancer : IMobileFixPlugin
 
         TouchCollection touches = Game1.input.GetTouchState;
         float uiScale = Math.Max(0.25f, Game1.options.uiScale);
+        int cursorToggleTouchId = VirtualCursorController.HandleToggleTouch(touches, uiScale, __instance, Config.EnableVirtualCursor);
         Vector2 homeCenter = new(__instance.positionJoystick.X, __instance.positionJoystick.Y);
         float joyRadius = Math.Max(36f, __instance.sizeJoystick * 0.5f);
 
@@ -876,7 +885,7 @@ public sealed class VirtualJoypadEnhancer : IMobileFixPlugin
                 continue;
 
             int id = t.Id;
-            if (id == JoystickTouchId || id == ButtonATouchId || id == ButtonBTouchId)
+            if (id == JoystickTouchId || id == ButtonATouchId || id == ButtonBTouchId || id == cursorToggleTouchId)
                 continue;
 
             Vector2 pos = new(t.Position.X / uiScale, t.Position.Y / uiScale);
@@ -981,6 +990,21 @@ public sealed class VirtualJoypadEnhancer : IMobileFixPlugin
                 __instance.joystickHeld = false;
                 Game1.currentLocation.tapToMove.StopMoving();
             }
+        }
+
+        // 4. 虚拟鼠标光标模式开启时：左摇杆照常移动，空白区滑动推光标，A/B 键映射为光标左/右键
+        if (VirtualCursorController.IsActive)
+        {
+            VirtualCursorController.UpdateTrackpadAndActions(
+                touches,
+                uiScale,
+                JoystickTouchId,
+                ButtonATouchId,
+                ButtonBTouchId,
+                cursorToggleTouchId,
+                touchingA,
+                touchingB);
+            return false;
         }
 
         // 4. 计算右 A 摇杆推拉方向（弹弓：360° 无级旋转瞄准；其他工具/武器：4 向推拉选方向）
@@ -1335,25 +1359,26 @@ public sealed class VirtualJoypadEnhancer : IMobileFixPlugin
                 }
             }
 
+            bool cursorOn = VirtualCursorController.IsActive && !inAdjust;
             DrawActionButton(
                 b,
                 new Vector2(__instance.buttonA.bounds.X, __instance.buttonA.bounds.Y),
                 Math.Max(48f, __instance.sizeButtonA),
-                "A",
+                cursorOn ? "L" : "A",
                 __instance.ButtonAPressed && !inAdjust,
                 opacity,
-                new Color(255, 214, 128),
-                useAimRing: true,
-                hasAimArc,
+                cursorOn ? new Color(255, 224, 128) : new Color(255, 214, 128),
+                useAimRing: !cursorOn,
+                !cursorOn && hasAimArc,
                 aimArcRad,
-                !inAdjust && __instance.ButtonAPressed ? ButtonACurrentOffset : Vector2.Zero,
-                aIconItem);
+                !cursorOn && !inAdjust && __instance.ButtonAPressed ? ButtonACurrentOffset : Vector2.Zero,
+                cursorOn ? null : aIconItem);
 
             DrawActionButton(
                 b,
                 new Vector2(__instance.buttonB.bounds.X, __instance.buttonB.bounds.Y),
                 Math.Max(48f, __instance.sizeButtonB),
-                "B",
+                cursorOn ? "R" : "B",
                 __instance.ButtonBPressed && !inAdjust,
                 opacity,
                 new Color(148, 224, 255),
@@ -1362,6 +1387,12 @@ public sealed class VirtualJoypadEnhancer : IMobileFixPlugin
                 0f,
                 Vector2.Zero,
                 null);
+
+            if (!inAdjust && Config.EnableVirtualCursor)
+            {
+                VirtualCursorController.DrawToggleButton(b, __instance, ActionBtnTex, opacity, enabled: true);
+                VirtualCursorController.DrawCursorWithBatch(b);
+            }
         }
 
         return false;
@@ -1865,6 +1896,7 @@ public sealed class VirtualJoypadEnhancer : IMobileFixPlugin
         public string VisualStyle { get; set; } = "Disc";
         public bool SmartContextTool { get; set; } = true;
         public bool HideIdleFloating { get; set; } = false;
+        public bool EnableVirtualCursor { get; set; } = true;
 
         public bool IsFloating => !string.Equals(JoypadMode, "Fixed", StringComparison.OrdinalIgnoreCase);
         public bool IsDPad => string.Equals(VisualStyle, "DPad", StringComparison.OrdinalIgnoreCase);

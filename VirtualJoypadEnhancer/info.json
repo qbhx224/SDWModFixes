@@ -1,6 +1,6 @@
 {
   "name": "虚拟轮盘增强",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "targetModId": "",
   "description": "重制原版虚拟摇杆与 A/B 键：支持浮动/固定双模式、圆盘/8向十字外观、多指防断触、右 A 键 4 向指定方向与 360° 弹弓瞄准，并可智能识别附近目标自动切换工具。",
   "hotReload": true,
@@ -123,6 +123,23 @@
         "en": {
           "title": "Hide floating joystick when idle",
           "subtitle": "Floating mode only: hides the left joystick until you touch the left half of the screen."
+        }
+      }
+    },
+    {
+      "key": "EnableVirtualCursor",
+      "type": "bool",
+      "title": "虚拟鼠标光标开关",
+      "subtitle": "在 B 键旁显示迷你鼠标按钮：开启后屏幕出现原生像素鼠标指针，单指滑动移动光标并触发悬停，A/B 键分别作为左/右键，且与左摇杆移动共存。",
+      "default": true,
+      "i18n": {
+        "zh_Hant": {
+          "title": "虛擬滑鼠游標開關",
+          "subtitle": "在 B 鍵旁顯示迷你滑鼠按鈕：開啟後螢幕出現原生像素滑鼠指標，單指滑動移動游標並觸發懸停，A/B 鍵分別作為左／右鍵，且與左搖桿移動共存。"
+        },
+        "en": {
+          "title": "Virtual mouse cursor toggle",
+          "subtitle": "Shows a mini cursor button beside B: toggle on to move a native Stardew pixel cursor via trackpad drag with hover tooltips, A/B as left/right click, while keeping left-joystick movement."
         }
       }
     }
